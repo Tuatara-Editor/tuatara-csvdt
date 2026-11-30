@@ -20,15 +20,15 @@ covers, how the arguments are typed, and what happens to the result.
 In a CSV or TSV (tab-separated values) buffer, the keys are under ~C-c v~.
 Tuatara labels the prefix =csvdt= in its key help.
 
-| Key         | Command             | What it runs csvdt over                 |
-|-------------+---------------------+-----------------------------------------|
-| ~C-c v r~   | =csvdt-run-dwim=    | banked lines and selection, else all |
-| ~C-c v b~   | =csvdt-run-buffer=  | the whole buffer                        |
-| ~C-c v SPC~ | =csvdt-run-region=  | the selection |
-| ~C-c v k~   | =csvdt-run-banked=  | the banked lines                        |
-| ~C-c v ?~   | =csvdt-describe-run= | nothing: says what a run would cover   |
-| ~C-c v h~   | =csvdt-help=        | nothing: shows csvdt's =--help=         |
-| ~C-c v v~   | =csvdt-version=     | nothing: says which csvdt runs |
+| Key         | Command              | What it runs csvdt over              |
+|-------------+----------------------+--------------------------------------|
+| ~C-c v r~   | =csvdt-run-dwim=     | banked lines and selection, else all |
+| ~C-c v b~   | =csvdt-run-buffer=   | the whole buffer                     |
+| ~C-c v SPC~ | =csvdt-run-region=   | the selection                        |
+| ~C-c v k~   | =csvdt-run-banked=   | the banked lines                     |
+| ~C-c v ?~   | =csvdt-describe-run= | nothing: says what a run would cover |
+| ~C-c v h~   | =csvdt-help=         | nothing: shows csvdt's =--help=      |
+| ~C-c v v~   | =csvdt-version=      | nothing: says which csvdt runs       |
 
 In any other buffer the commands are run with ~M-x~, or from a key of your own
 in the init file:
@@ -39,6 +39,7 @@ in the init file:
 
 ** If csvdt is not found
 
-~M-x check-health~ says whether Tuatara finds csvdt. When it does not, chapter 5
-says how to name its path. ~C-c v v~ says which csvdt runs; the version is asked
-once for each program found, not at each run.
+~M-x check-health~ has a line for csvdt. It names the program that
+=*csvdt-program*= finds, or says there is none and where to get csvdt. When it
+is not found, chapter 5 says how to name its path. ~C-c v v~ says which csvdt
+runs; the version is asked once for each program found, not at each run.

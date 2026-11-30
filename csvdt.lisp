@@ -27,9 +27,6 @@
 
 (in-package #:csvdt)
 
-(declare-package-needs
- '("csvdt" "converts the timestamps and durations of CSV records" :required t
-   :install "get csvdt 1.2.0 or later from github.com/YardQuit/csvdt"))
 
 ;;; Settings
 
@@ -388,10 +385,10 @@ and true when widening to lines changed them."
                                 when (< from to) collect (cons from to)))
             (not (equal lines ranges)))))
 
-(defun csvdt-newlines-between (rope start end)
-  "How many line ends ROPE holds from START to END."
-  (let ((piece (make-array 65536 :element-type '(unsigned-byte 8)))
-        (total 0))
+(defun csvdt-newlines-between (rope start end piece)
+  "How many line ends ROPE holds from START to END, read through PIECE, a
+vector of octets the caller makes once."
+  (let ((total 0))
     (loop while (< start end)
           do (let ((n (min (length piece) (- end start))))
                (incf total (count 10 piece :end (rope-copy-into rope start (+ start n) piece)))
@@ -400,11 +397,12 @@ and true when widening to lines changed them."
 
 (defun csvdt-lines-argument (rope start ranges)
   "RANGES of ROPE, each (START . END) of whole lines, as the lines they hold
-in the form csvdt's --lines reads (\"3-5,9\"), the line at START being line 1."
-  (let ((line 1) (at start) (parts '()))
+in the form csvdt's --lines reads (\"3-5,9\"), the line at START being line 1.
+Reads the text from START to the last range's end once, in pieces of 64 KB."
+  (let ((line 1) (at start) (parts '()) (piece (make-array 65536 :element-type '(unsigned-byte 8))))
     (loop for (from . to) in ranges
-          do (incf line (csvdt-newlines-between rope at from))
-             (let ((last (+ line (csvdt-newlines-between rope from to)
+          do (incf line (csvdt-newlines-between rope at from piece))
+             (let ((last (+ line (csvdt-newlines-between rope from to piece)
                             (if (= 10 (rope-octet rope (1- to))) -1 0))))
                (push (if (= line last) (format nil "~d" line) (format nil "~d-~d" line last)) parts)
                (setf line (1+ last) at to)))
@@ -466,6 +464,8 @@ are taken off before the text is sent.")
         :documentation "How CSVDT-JOB ended: 0 when csvdt ended well, else what SANDBOX-RUN says (:FAILED, :TIMEOUT,
 :UNAVAILABLE...).")
   (output nil :documentation "The octets csvdt wrote for CSVDT-JOB.")
+  (lines 0 :documentation "How many lines the output of CSVDT-JOB holds (CSVDT-LINE-TOTAL), counted on the job's
+thread.")
   (said nil :documentation "What csvdt said on its error output for CSVDT-JOB, without its note on widening.")
   (snapped nil :documentation "True when the selection of CSVDT-JOB began or ended inside a line and was widened to
 whole lines, for its report.")
@@ -582,6 +582,7 @@ go."
                    (setf (csvdt-job-output job) (if (eq how :too-much)
                                                     (make-array 0 :element-type '(unsigned-byte 8))
                                                     written)
+                         (csvdt-job-lines job) (csvdt-line-total (csvdt-job-output job))
                          (csvdt-job-widened job) widened
                          (csvdt-job-said job) (string-trim '(#\Space #\Newline) rest)
                          (csvdt-job-exit job) (if (eq how :done) 0 how)
@@ -630,7 +631,7 @@ that wrote too much (CSVDT-OUTPUT-LIMIT) says so and shows nothing."
                               "csvdt~{ ~a~}: ~d line~:p~[~;~:;~:* from ~d stretches~]~
                                ~:[~;, selection widened to whole lines~]~
                                ~@[, widened to whole records: lines ~a~]~@[, ~a~]~@[~%~a~]"
-                              (csvdt-job-arguments job) (csvdt-line-total output) (csvdt-job-stretches job)
+                              (csvdt-job-arguments job) (csvdt-job-lines job) (csvdt-job-stretches job)
                               (csvdt-job-snapped job) (csvdt-job-widened job) (csvdt-job-cut job)
                               (and (plusp (length said)) said))))
            (progn
@@ -722,11 +723,10 @@ whole records."
                :snapped (csvdt-mid-line-p (buffer-text b) selection))))
 
 (define-command csvdt-run-banked ()
-  "Run csvdt over the banked lines (\\[bank-lines]) with arguments
-read in the minibuffer:
-the output following the buffer's order. csvdt is given the whole buffer, so
-a duration is measured from the row before, banked or not. The lines stay
-banked."
+  "Run csvdt over the banked lines (\\[bank-lines]) with arguments read in the
+minibuffer: the output following the buffer's order. csvdt is given the whole
+buffer, so a duration is measured from the row before, banked or not. The
+lines stay banked."
   (let* ((b (current-buffer)) (banked (banked-spans b)))
     (unless banked (error "~a" (substitute-command-keys "No banked lines: \\[bank-lines] banks them")))
     (csvdt-run b banked (csvdt-read-arguments))))
@@ -785,16 +785,25 @@ always that of the csvdt that runs."
 
 ;;; Keys
 
+(defun csvdt-health-words ()
+  "What converts the timestamps and durations of CSV records here, as
+\\[check-health] says it: the program *CSVDT-PROGRAM* names."
+  (let ((program (ignore-errors (csvdt-program))))
+    (program-health-words "CSV timestamps and durations converted" (and program (abbreviated-path program))
+                          "get csvdt 1.2.0 or later from github.com/YardQuit/csvdt")))
+
 (defun install-csvdt ()
   "Bind the csvdt commands in CSV and tab-separated values (TSV) buffers under
 \\`C-c v': r \\[csvdt-run-dwim], b the buffer, SPC the selection, k the banked
 lines, ? \\[csvdt-describe-run], h the help, v the version; have csvdt's options
-asked as such a buffer opens (CSVDT-ASK-OPTIONS-SOON)."
+asked as such a buffer opens (CSVDT-ASK-OPTIONS-SOON), and \\[check-health] say
+which csvdt program runs (CSVDT-HEALTH-WORDS)."
   (define-keys (mode-keymap 'csv-mode)
                '(("C-c v r" csvdt-run-dwim) ("C-c v b" csvdt-run-buffer) ("C-c v SPC" csvdt-run-region)
                  ("C-c v k" csvdt-run-banked) ("C-c v ?" csvdt-describe-run) ("C-c v h" csvdt-help)
                  ("C-c v v" csvdt-version)))
   (label-keys (mode-keymap 'csv-mode) '(("C-c v" "csvdt")))
+  (pushnew 'csvdt-health-words *health-decoder-functions*)
   (add-mode-hook 'csv-mode 'csvdt-ask-options-soon))
 
 (install-csvdt)

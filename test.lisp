@@ -86,7 +86,17 @@ the lines of a selection told to csvdt, and csvdt run over a buffer, a selection
     (is string= "1,2" (csvdt::csvdt-lines-argument rope 5 '((5 . 10) (10 . 15))))
     (is string= "2" (csvdt::csvdt-lines-argument rope 5 '((10 . 15)))))
   ;; a last line with no newline is a line
-  (is string= "2" (csvdt::csvdt-lines-argument (csvdt-test-rope (format nil "a~%b")) 0 '((2 . 3)))))
+  (is string= "2" (csvdt::csvdt-lines-argument (csvdt-test-rope (format nil "a~%b")) 0 '((2 . 3))))
+  ;; many stretches are counted through one piece, not one made for each
+  (let* ((rope (csvdt-test-rope (format nil "~{~a~%~}" (loop for i below 200 collect i))))
+         (ranges (loop for at = 0 then (+ at (length (format nil "~d~%" i))) for i below 200
+                       when (evenp i) collect (cons at (+ at (length (format nil "~d~%" i))))))
+         (expected (format nil "~{~d~^,~}" (loop for i from 1 to 200 by 2 collect i)))
+         (before (sb-ext:get-bytes-consed))
+         (told (csvdt::csvdt-lines-argument rope 0 ranges))
+         (consed (- (sb-ext:get-bytes-consed) before)))
+    (is string= expected told)
+    (true (< consed 1000000) "~:d octets made" consed)))
 
 (define-test (csvdt csvdt-narrowing-cuts-lines)
   (let ((rope (csvdt-test-rope (format nil "ab,c~%de,f~%gh,i~%"))))
@@ -412,6 +422,34 @@ pads every record to the wide one, so what csvdt writes grows as WIDTH squared."
       (false (tuatara:banked-p out))
       (finish (tuatara:check-writable out)))))
 
+(define-test (csvdt health-from-the-setting)
+  ;; check-health says the program the setting names, wherever it is, or that there is none
+  (let ((csvdt::*csvdt-program* "/bin/sh"))
+    (true (search "by /bin/sh" (csvdt::csvdt-health-words))))
+  (let ((csvdt::*csvdt-program* "/no/such/csvdt"))
+    (true (search "by none: get csvdt" (csvdt::csvdt-health-words))))
+  (true (member 'csvdt::csvdt-health-words tuatara:*health-decoder-functions*)))
+
+(define-test (csvdt csvdt-lines-counted-by-the-job)
+  ;; taking a run in says the lines the job counted, and counts none itself on the editor's thread
+  (let ((said nil)
+        (job (csvdt::make-csvdt-job :buffer nil :arguments (list "-H") :status :done :exit 0 :stretches 1
+                                    :output (tuatara.text:string-octets (format nil "a~%b~%")) :lines 7 :said "")))
+    (sb-int:encapsulate 'tuatara:message 'said
+                        (lambda (function control &rest arguments)
+                          (declare (ignore function))
+                          (setf said (apply #'format nil control arguments))))
+    (unwind-protect
+         (with-editor-session (editor)
+           (sb-int:encapsulate 'csvdt::csvdt-line-total 'not-here
+                               (lambda (function octets) (declare (ignore function octets)) (error "counted here")))
+           (tuatara:job-take-in job))
+      (sb-int:unencapsulate 'csvdt::csvdt-line-total 'not-here)
+      (sb-int:unencapsulate 'tuatara:message 'said)
+      (let ((out (tuatara.buffer:find-buffer csvdt::*csvdt-output-name*)))
+        (when out (tuatara.buffer:kill-buffer out))))
+    (true (search "7 lines" (or said "")) "~s" said)))
+
 (define-test (csvdt csvdt-refusals)
   (with-csvdt ()
     ;; a file named among the arguments would take the lines' place
@@ -449,7 +487,7 @@ line total."
            (csvdt::csvdt-work job)
            (let* ((before (sb-ext:get-bytes-consed))
                   (out (csvdt::csvdt-fill-output (csvdt::csvdt-job-output job)))
-                  (lines (csvdt::csvdt-line-total (csvdt::csvdt-job-output job))))
+                  (lines (csvdt::csvdt-job-lines job)))
              (values (/ (- (sb-ext:get-bytes-consed) before) (max 1 (tuatara.buffer:buffer-size out)))
                      lines)))
       (tuatara.buffer:kill-buffer b))))

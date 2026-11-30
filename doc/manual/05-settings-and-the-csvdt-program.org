@@ -34,17 +34,12 @@ default, =-H -p=, suits a file with a header row, the header printed. Use
 ** How much csvdt may write
 
 =*csvdt-output-multiple*= is how much csvdt may write for a run, as a multiple
-of its input: 8 by default, and never less than 64 MB, nor more than a quarter of
-the editor's free memory. A run that writes more is ended. See chapter 4.
+of its input: 8 by default, and never less than 64 MiB (67.1 MB), nor more than
+a quarter of the editor's free memory. A run that writes more is ended. See
+chapter 4.
 
 #+begin_src lisp
 (load-package "csvdt" :source "https://github.com/Tuatara-Editor/tuatara-csvdt"
   :config
   (setf *csvdt-output-multiple* 32))
 #+end_src
-
-** Tests
-
-~tools/test.sh~ in the package runs its tests. The runs of csvdt need a program
-to run: =CSVDT=/path/to/csvdt= names it, else the one on the PATH is used.
-Without one those tests are skipped, not passed.

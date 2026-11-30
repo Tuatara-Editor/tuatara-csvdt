@@ -10,13 +10,7 @@ it the buffer, in the background, and never changes the buffer it came from. One
 of the Tuatara project's packages, not part of the editor.
 
 `C-c v` in a CSV buffer shows its commands. The manual says which lines a run
-covers, how the arguments are typed and what the settings do. A run over a
-selection or banked lines gives csvdt the whole buffer and `--lines` naming the
-selected lines; csvdt reads the buffer as it reads any file, so it alone says
-where a record begins, which lines are comments and which record is the header.
-What csvdt writes is held in memory, so a run may write eight times its input,
-or 64 MB, whichever is more, and never more than a quarter of the editor's free
-memory; past that it is ended and the echo area says so.
+covers, how the arguments are typed and what the settings do.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="media/csvdt-light.gif">
@@ -74,8 +68,10 @@ On a machine with internet:
 
 ```sh
 git clone https://github.com/Tuatara-Editor/tuatara-csvdt
-git -C tuatara-csvdt verify-tag "$(git -C tuatara-csvdt describe --tags --abbrev=0)"
+git -C tuatara-csvdt verify-commit HEAD
 ```
+
+The second command checks who signed the last commit.
 
 Fetch the csvdt program there too (the commands above), and copy both to the
 other machine. Put the directory at, for instance,
@@ -97,7 +93,7 @@ internet".
   the program this package runs, and where the timestamp and duration
   conversion comes from.
 
-## License
+## Licence
 
 GPL-3.0-or-later; see `LICENSE` at the top of this repository.
 

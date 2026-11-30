@@ -31,15 +31,16 @@ text they stood for is gone.
 
 What csvdt writes is held in the editor's memory until it is in the buffer, so a
 run may write at most =*csvdt-output-multiple*= times its input, eight by
-default, and never less than 64 MB. Whatever those say, it may never write more
-than a quarter of the editor's free memory as the run starts. Most runs write about as much as they read.
-Some options write far more: =-f=widest= pads every record to the widest one,
+default, and never less than 64 MiB, which the editor words as 67.1 MB. Whatever
+those say, it may never write more than a quarter of the editor's free memory as
+the run starts. Most runs write about as much as they read. Some options write far more: =-f=widest= pads every record to the widest one,
 so a file with one very wide record and many short ones grows many times over.
 A run that writes more than its limit is ended, nothing of it is shown, and the
-echo area says so:
+echo area says so. The first figure is the limit that run had, the least of
+them when the input is small:
 
 #+begin_example
-csvdt was ended: it wrote more than 64.0 MB, 8 times its input (*csvdt-output-multiple*) or 64.0 MB at least, and no more than a quarter of the memory free; nothing is shown
+csvdt was ended: it wrote more than 67.1 MB, 8 times its input (*csvdt-output-multiple*) or 67.1 MB at least, and no more than a quarter of the memory free; nothing is shown
 #+end_example
 
 Raise =*csvdt-output-multiple*= for such a run when the computer has the memory
