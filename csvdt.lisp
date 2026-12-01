@@ -1,6 +1,6 @@
 ;;;; csvdt.lisp --- csvdt run over a buffer, a selection or banked lines, its result in a buffer of its own.
 ;;;; Copyright (C) 2025-2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.47
+;;;; Needs: Tuatara 0.90.52
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "csvdt") in
 ;;;; the init file. It drives csvdt (github.com/YardQuit/csvdt), a
@@ -26,7 +26,6 @@
   (:documentation "csvdt run over a buffer, a selection or banked lines, its result in a buffer of its own."))
 
 (in-package #:csvdt)
-
 
 ;;; Settings
 
@@ -102,21 +101,9 @@ a line end, a form feed or a vertical tab."
 (defun csvdt-program ()
   "The full path of the csvdt program (*CSVDT-PROGRAM*), ~ there your home
 directory; an error naming what is the matter when there is none, or when it
-is a relative path."
-  (let ((path (if (uiop:string-prefix-p "~" *csvdt-program*)
-                  (native (expand-path *csvdt-program*))
-                  *csvdt-program*)))
-    (cond ((not (find #\/ path))
-           (or (find-program path)
-               (error "Cannot find ~a on the PATH: set *csvdt-program* to its full path" path)))
-          ((char/= (char path 0) #\/)
-           (error "*csvdt-program* is ~a, a relative path: set it to the program's full path" *csvdt-program*))
-          (t (case (path-kind path)
-               (:directory
-                (error "~a is a directory, not the csvdt program: set *csvdt-program* to the program itself" path))
-               ((nil) (error "Cannot find ~a: set *csvdt-program*" path))
-               (t (or (find-program path)
-                      (error "~a cannot be run: chmod +x it, or set *csvdt-program* to one that can" path))))))))
+is a relative path (USER-PROGRAM-PATH)."
+  (or (user-program-path *csvdt-program* :setting '*csvdt-program*)
+      (refuse "Cannot find ~a on the PATH: set *csvdt-program* to its full path" *csvdt-program*)))
 
 (defun csvdt-output-of (arguments &key (interruptible t))
   "What csvdt writes when run with ARGUMENTS and no input; NIL when it fails,
@@ -138,7 +125,7 @@ INTERRUPTIBLE as CSVDT-OUTPUT-OF takes it."
 
 (defun csvdt-help-text (&key (interruptible t))
   "csvdt's --help; INTERRUPTIBLE as CSVDT-OUTPUT-OF takes it."
-  (or (csvdt-output-of '("--help") :interruptible interruptible) (error "~a --help failed" *csvdt-program*)))
+  (or (csvdt-output-of '("--help") :interruptible interruptible) (refuse "~a --help failed" *csvdt-program*)))
 
 ;;; Its options, from its own list
 
@@ -254,7 +241,7 @@ single quotes none. So a lone quote is written in the other kind, and a value
 keeping its backslashes in single quotes. Outside quotes a backslash is
 itself, unlike a shell: a Windows path typed as a value comes through whole."
   (multiple-value-bind (words ok why) (command-words line :backslash :escapes)
-    (unless ok (error "Cannot read ~a: ~a" line why))
+    (unless ok (refuse "Cannot read ~a: ~a" line why))
     words))
 
 (defun csvdt-argument-at (text point options)
@@ -290,34 +277,32 @@ csvdt's options are asked in the background meanwhile (CSVDT-ASK-OPTIONS-SOON)."
 
 ;;; What the arguments say
 
-(defun csvdt-shorts-taking-a-separate-value ()
-  "The short options whose value may be the next argument. One whose value
-must be joined with = takes none apart: written apart, its value stands
-where the filename goes."
-  (loop for record in (csvdt-option-records)
-        for short = (getf record :short)
-        when (and (plusp (length short))
-                  (member (getf record :value) '("required" "optional") :test #'equal)
-                  (not (equal (getf record :separator) "equals")))
-          collect short))
+(defun csvdt-separate-value-options (records)
+  "The options of RECORDS (CSVDT-OPTION-RECORDS) whose value may be the next
+argument, as two values: their long names (--name) and their short ones (-c).
+One whose value must be joined with = takes none apart: written apart, its
+value stands where the filename goes."
+  (let ((longs '()) (shorts '()))
+    (dolist (record records)
+      (when (and (member (getf record :value) '("required" "optional") :test #'equal)
+                 (not (equal (getf record :separator) "equals")))
+        (when (plusp (length (getf record :long))) (push (getf record :long) longs))
+        (when (plusp (length (getf record :short))) (push (getf record :short) shorts))))
+    (values longs shorts)))
 
-(defun csvdt-expects-a-following-value (argument)
-  "True when ARGUMENT is an option whose value is the argument after it: not
-when its value is joined, when it takes none, or when it must be joined with =."
+(defun csvdt-expects-a-following-value (argument longs shorts)
+  "True when ARGUMENT is an option whose value is the argument after it, LONGS
+and SHORTS being the options that may take one apart
+\(CSVDT-SEPARATE-VALUE-OPTIONS): not when its value is joined, when it takes
+none, or when it must be joined with =."
   (cond ((uiop:string-prefix-p "--" argument)
-         (and (not (find #\= argument))
-              (some (lambda (record)
-                      (and (equal (getf record :long) argument)
-                           (member (getf record :value) '("required" "optional") :test #'equal)
-                           (not (equal (getf record :separator) "equals"))))
-                    (csvdt-option-records))))
+         (and (not (find #\= argument)) (member argument longs :test #'string=) t))
         ((and (> (length argument) 1) (char= (char argument 0) #\-))
          ;; a cluster ends at its first short taking a value, which takes the
          ;; next argument only when nothing follows it: -Hu 0 does, -Hu0 not
-         (let ((valued (csvdt-shorts-taking-a-separate-value)))
-           (loop for index from 1 below (length argument)
-                 when (member (format nil "-~c" (char argument index)) valued :test #'string=)
-                   return (= index (1- (length argument))))))))
+         (loop for index from 1 below (length argument)
+               when (member (format nil "-~c" (char argument index)) shorts :test #'string=)
+                 return (= index (1- (length argument)))))))
 
 (defun csvdt-file-arguments (arguments directory)
   "The ARGUMENTS csvdt would read as a file, those naming a file in
@@ -327,20 +312,23 @@ exactly like a run over the lines. One naming nothing on disk is left to
 csvdt, whose own error says it better. When the options' records cannot say
 which options take a value apart (those read from --help), nothing is
 reported: a value taken for a filename would refuse a good run."
-  (when (some (lambda (record) (getf record :value)) (csvdt-option-records))
-    (let ((files '()) (positional nil))
-      (loop while arguments
-            do (let ((argument (pop arguments)))
-                 (cond ((and (not positional) (string= argument "--")) (setf positional t))
-                       ((and (not positional) (csvdt-expects-a-following-value argument)) (pop arguments))
-                       ((and (not positional) (> (length argument) 1) (char= (char argument 0) #\-)))
-                       ;; csvdt does not expand ~, so neither is it expanded here
-                       ((and (plusp (length argument)) (char/= (char argument 0) #\~)
-                             (eq :regular (path-kind (if (char= (char argument 0) #\/)
-                                                         argument
-                                                         (path-join directory argument)))))
-                        (push argument files)))))
-      (nreverse files))))
+  (let ((records (csvdt-option-records)))
+    (when (some (lambda (record) (getf record :value)) records)
+      (multiple-value-bind (longs shorts) (csvdt-separate-value-options records)
+        (let ((files '()) (positional nil))
+          (loop while arguments
+                do (let ((argument (pop arguments)))
+                     (cond ((and (not positional) (string= argument "--")) (setf positional t))
+                           ((and (not positional) (csvdt-expects-a-following-value argument longs shorts))
+                            (pop arguments))
+                           ((and (not positional) (> (length argument) 1) (char= (char argument 0) #\-)))
+                           ;; csvdt does not expand ~, so neither is it expanded here
+                           ((and (plusp (length argument)) (char/= (char argument 0) #\~)
+                                 (eq :regular (path-kind (if (char= (char argument 0) #\/)
+                                                             argument
+                                                             (path-join directory argument)))))
+                            (push argument files)))))
+          (nreverse files))))))
 
 ;;; Whole lines
 
@@ -483,10 +471,11 @@ runs."))
   :left-words "csvdt was stopped, its output left out")
 
 (defun csvdt-send (job fd)
-  "Write JOB's ranges to the file descriptor (FD), csvdt's standard input,
-a piece at a time: the whole input, ended by a newline, carriage returns before
-newlines taken out where the buffer ends its lines with both. Stops when JOB
-is asked to, or when csvdt stops reading."
+  "Write JOB's input to the file open as file descriptor (FD), which csvdt then
+reads on its standard input, a piece at a time: the whole input, ended by a
+newline, carriage returns before newlines taken out where the buffer ends its
+lines with both. Stops when JOB is asked to; a write the file system refuses
+\(a full disk) is an error, so that csvdt never runs on part of the input."
   (let ((rope (csvdt-job-rope job))
         (piece (make-array *csvdt-piece* :element-type '(unsigned-byte 8)))
         (out (make-array *csvdt-piece* :element-type '(unsigned-byte 8)))
@@ -495,33 +484,30 @@ is asked to, or when csvdt stops reading."
              (when (plusp end)
                (write-octets fd octets :end end :path "csvdt")
                (setf final (aref octets (1- end))))))
-      (handler-case
-          (let ((range (csvdt-job-input job)))
-            (loop with at = (car range)
-                  while (< at (cdr range))
-                  do (when (car (csvdt-job-cancel job)) (return-from csvdt-send))
-                     (let* ((n (min *csvdt-piece* (- (cdr range) at)))
-                            (end (rope-copy-into rope at (+ at n) piece)))
-                       (if (csvdt-job-crlf job)
-                           (let ((kept 0))
-                             (dotimes (i end)
-                               (let ((octet (aref piece i)))
-                                 (unless (and (= octet 13)
-                                              (= 10 (if (< (1+ i) end)
-                                                        (aref piece (1+ i))
-                                                        (if (< (+ at n) (rope-octet-length rope))
-                                                            (rope-octet rope (+ at n))
-                                                            0))))
-                                   (setf (aref out kept) octet)
-                                   (incf kept))))
-                             (put out kept))
-                           (put piece end))
-                       (incf at n)))
-            ;; a last line with no newline is ended, as csvdt reads it with one
-            (when (and final (/= final 10))
-              (put (make-array 1 :element-type '(unsigned-byte 8) :initial-element 10) 1)))
-        ;; csvdt ended without reading it all: what it said says why
-        (file-system-error () nil)))))
+      (let ((range (csvdt-job-input job)))
+        (loop with at = (car range)
+              while (< at (cdr range))
+              do (when (car (csvdt-job-cancel job)) (return-from csvdt-send))
+                 (let* ((n (min *csvdt-piece* (- (cdr range) at)))
+                        (end (rope-copy-into rope at (+ at n) piece)))
+                   (if (csvdt-job-crlf job)
+                       (let ((kept 0))
+                         (dotimes (i end)
+                           (let ((octet (aref piece i)))
+                             (unless (and (= octet 13)
+                                          (= 10 (if (< (1+ i) end)
+                                                    (aref piece (1+ i))
+                                                    (if (< (+ at n) (rope-octet-length rope))
+                                                        (rope-octet rope (+ at n))
+                                                        0))))
+                               (setf (aref out kept) octet)
+                               (incf kept))))
+                         (put out kept))
+                       (put piece end))
+                   (incf at n)))
+        ;; a last line with no newline is ended, as csvdt reads it with one
+        (when (and final (/= final 10))
+          (put (make-array 1 :element-type '(unsigned-byte 8) :initial-element 10) 1))))))
 
 (defparameter *csvdt-widening-note* "(?m)^csvdt: '--lines' widened to whole records, taking lines ([0-9,-]+)\\n?"
   "The regular expression for what csvdt says on its error output when --lines
@@ -666,7 +652,7 @@ reads --lines.")
                   (and match (map 'list #'parse-integer groups)))))
     (when (and found (loop for have in found for need in *csvdt-version-needed*
                            when (/= have need) return (< have need)))
-      (error "csvdt is too old: ~a is ~a, and this package needs csvdt ~{~d~^.~} or later, which takes a selection: ~
+      (refuse "csvdt is too old: ~a is ~a, and this package needs csvdt ~{~d~^.~} or later, which takes a selection: ~
               get a newer csvdt from github.com/YardQuit/csvdt"
              *csvdt-program* line *csvdt-version-needed*))))
 
@@ -682,16 +668,16 @@ a moment."
          (files (csvdt-file-arguments arguments directory)))
     (csvdt-check-version)
     (when files
-      (error "csvdt would read ~{~a~^, ~} and leave the selection out; ~
+      (refuse "csvdt would read ~{~a~^, ~} and leave the selection out; ~
               these commands give it the lines on its standard input"
              files))
     (when (running-job buffer 'csvdt-job)
-      (error "~a" (substitute-command-keys "csvdt is still running over this buffer: \\[stop-job] stops it")))
+      (refuse "~a" (substitute-command-keys "csvdt is still running over this buffer: \\[stop-job] stops it")))
     (let* ((rope (buffer-text buffer))
            (input (cons (buffer-start buffer) (buffer-end buffer))))
       (multiple-value-bind (lines widened) (csvdt-settle rope input ranges)
         (when (and ranges (null lines))
-          (error "Nothing to run csvdt on: the selection lies outside the part of the buffer narrowed to"))
+          (refuse "Nothing to run csvdt on: the selection lies outside the part of the buffer narrowed to"))
         (let* ((whole (or (null lines) (equal lines (list input))))
                (job (make-csvdt-job :buffer buffer :program (csvdt-program) :arguments arguments :rope rope
                                     :input input :ranges (unless whole lines)
@@ -703,14 +689,14 @@ a moment."
 
 ;;; The commands
 
-(define-command csvdt-run-buffer ()
+(define-command csvdt-run-buffer (:cursors :once)
   "Run csvdt over the whole buffer with arguments read in the minibuffer
 \(\\[csvdt-run-dwim] says how they are read); show what it writes in *csvdt
 output*."
   (let ((b (current-buffer)))
     (csvdt-run b nil (csvdt-read-arguments))))
 
-(define-command csvdt-run-region ()
+(define-command csvdt-run-region (:cursors :once)
   "Run csvdt over the lines of the selection with arguments read in the
 minibuffer: to try something on a few rows before the whole file. A
 selection starting or ending inside a line takes the whole line, and a
@@ -718,20 +704,20 @@ rectangle the whole rows it spans. csvdt is given the whole buffer and the
 lines selected, so it takes the header from the top and widens the lines to
 whole records."
   (let* ((b (current-buffer)) (selection (csvdt-selection-ranges b)))
-    (unless selection (error "No selection"))
+    (unless selection (refuse "No selection"))
     (csvdt-run b selection (csvdt-read-arguments)
                :snapped (csvdt-mid-line-p (buffer-text b) selection))))
 
-(define-command csvdt-run-banked ()
+(define-command csvdt-run-banked (:cursors :once)
   "Run csvdt over the banked lines (\\[bank-lines]) with arguments read in the
 minibuffer: the output following the buffer's order. csvdt is given the whole
 buffer, so a duration is measured from the row before, banked or not. The
 lines stay banked."
   (let* ((b (current-buffer)) (banked (banked-spans b)))
-    (unless banked (error "~a" (substitute-command-keys "No banked lines: \\[bank-lines] banks them")))
+    (unless banked (refuse "~a" (substitute-command-keys "No banked lines: \\[bank-lines] banks them")))
     (csvdt-run b banked (csvdt-read-arguments))))
 
-(define-command csvdt-run-dwim ()
+(define-command csvdt-run-dwim (:cursors :once)
   "Run csvdt over the banked lines and the selection together, or with
 neither over the whole buffer; show what it writes in *csvdt output*. Both,
 not one or the other: the selection is most often the part not banked yet.
@@ -755,7 +741,7 @@ without running."
   (let ((lines (span-line-count buffer ranges)))
     (format nil "~d line~:p in ~d stretch~:*~[es~;~:;es~]" lines (length ranges))))
 
-(define-command csvdt-describe-run ()
+(define-command csvdt-describe-run (:cursors :once)
   "Say what \\[csvdt-run-dwim] would cover, and from what, without running
 anything: for when a run covered more or less than expected. Counted in whole
 lines, as they go to csvdt with --lines; csvdt widens them to whole records
@@ -774,12 +760,12 @@ where a quoted field spans lines, and the run says which lines it took."
                            (if banked (csvdt-describe-ranges b banked) "none")
                            (if selection (csvdt-describe-ranges b selection) "none"))))))))
 
-(define-command csvdt-help ()
+(define-command csvdt-help (:cursors :once)
   "Show csvdt's own --help, read from the program each time, so that it is
 always that of the csvdt that runs."
   (show-help-pieces (ansi-pieces (csvdt-help-text)) :name "*csvdt help*"))
 
-(define-command csvdt-version ()
+(define-command csvdt-version (:cursors :once)
   "Say which csvdt runs, and which time zone database is built into it."
   (message "~a" (csvdt-version-string)))
 

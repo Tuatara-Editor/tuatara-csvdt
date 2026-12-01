@@ -587,3 +587,36 @@ line total."
 (define-test (csvdt readers-documented)
   (true (search "csvdt program" (documentation 'csvdt::csvdt-job-program 'function)))
   (true (search "--lines" (documentation 'csvdt::csvdt-job-ranges 'function))))
+
+(define-test (csvdt send-refused-write-is-an-error)
+  ;; a write the file system refuses (a full disk) ends the run with its error, never a run on part of the input
+  (with-test-directory (dir)
+    (let ((path (namestring (merge-pathnames "input" dir))))
+      (alexandria:write-string-into-file "" path)
+      (tuatara:call-with-file
+       path
+       (lambda (fd name size)
+         (declare (ignore name size))
+         ;; the descriptor is open for reading alone, so every write to it is refused
+         (fail (csvdt::csvdt-send (csvdt::make-csvdt-job :rope (csvdt-test-rope (format nil "a,b~%c,d~%"))
+                                                         :input '(0 . 8))
+                                  fd)
+             'tuatara:file-system-error))))))
+
+(define-test (csvdt file-arguments-ask-options-once)
+  ;; the options' records are asked once for a whole command line, never again for each argument
+  (let* ((program (tuatara:find-program "sh"))
+         (csvdt::*csvdt-program* program)
+         (csvdt::*csvdt-options-cache*
+           (list* program (tuatara:path-stamp program) "csvdt 1.2.0"
+                  (csvdt::csvdt-parse-option-list
+                   (format nil "# csvdt-option-list 1~%-H	--has-header	none	none~%-u	--utc-offset	required	either~%~
+                                -p	--pretty	none	none~%	--lines	required	either~%"))))
+         (asked 0))
+    (with-test-directory (dir)
+      (sb-int:encapsulate 'csvdt::csvdt-option-records 'count-asked
+                          (lambda (function &rest arguments) (incf asked) (apply function arguments)))
+      (unwind-protect
+           (is equal '() (csvdt::csvdt-file-arguments '("-H" "-u" "7" "--lines" "2" "-p" "x" "y") (namestring dir)))
+        (sb-int:unencapsulate 'csvdt::csvdt-option-records 'count-asked))
+      (is = 1 asked))))
