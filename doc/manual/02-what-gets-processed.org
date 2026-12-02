@@ -41,7 +41,8 @@ the row before the first one taken, taken or not.
   says =, selection widened to whole lines=.
 - A quoted field can hold a line end, so a record is not always a line. When
   csvdt takes lines the selection did not name, the run says =, widened to
-  whole records: lines 2-3=, naming every line it took.
+  whole records: lines 2-3=, naming every line it took, counted as
+  =*line-number-start*= says (from 1 by default; with 0 the same lines are 1-2).
 - A narrowing that begins or ends inside a line hands csvdt that line in part.
   The run says =, first line cut short by the narrowing= (or the last, or both).
   A narrowing that cuts a quoted field at a line end is csvdt's to report.

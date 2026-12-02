@@ -123,6 +123,15 @@ the lines of a selection told to csvdt, and csvdt run over a buffer, a selection
     (is string= "other" said))
   (is equal '(nil "csvdt: bad") (multiple-value-list (csvdt::csvdt-widening-note "csvdt: bad"))))
 
+(define-test (csvdt csvdt-lines-shown)
+  ;; csvdt counts lines from 1; a person counting from 0 sees each one less
+  (let ((tuatara-user:*line-number-start* 1))
+    (is string= "2-3,9" (csvdt::csvdt-lines-shown "2-3,9"))
+    (is eq nil (csvdt::csvdt-lines-shown nil)))
+  (let ((tuatara-user:*line-number-start* 0))
+    (is string= "1-2,8" (csvdt::csvdt-lines-shown "2-3,9"))
+    (is string= "0" (csvdt::csvdt-lines-shown "1"))))
+
 (define-test (csvdt csvdt-version-needed)
   ;; asked once for a program found, however many runs follow; older than 1.2.0 is refused in words
   (with-test-directory (dir)
@@ -321,7 +330,15 @@ killed first; the frontend, the editor and the output."
                            :text *csvdt-test-spanning* :width 140 :point 10 :mark 12)
       (declare (ignore editor))
       (is equal (format nil "h,v~%1,\"a~%b\"~%") (csvdt-test-output))
-      (true (tuatara.frontend.fake:fake-frame-showing f "widened to whole records: lines 2-3")))))
+      (true (tuatara.frontend.fake:fake-frame-showing f "widened to whole records: lines 2-3")))
+    ;; counting lines from 0, the same lines are 1-2
+    (csvdt-test-forget-output)
+    (let ((tuatara-user:*line-number-start* 0))
+      (multiple-value-bind (f editor)
+          (run-keys-in-turns (list "M-x c s v d t - r u n - r e g i o n RET - H SPC - p RET")
+                             :text *csvdt-test-spanning* :width 140 :point 10 :mark 12)
+        (declare (ignore editor))
+        (true (tuatara.frontend.fake:fake-frame-showing f "widened to whole records: lines 1-2"))))))
 
 (defun csvdt-test-widest-text (width)
   "A header, one record of WIDTH fields and WIDTH records of one field: -f=widest

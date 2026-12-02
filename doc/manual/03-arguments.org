@@ -45,6 +45,14 @@ Only a name that is a file on disk is refused. Which arguments are values and
 which are file names comes from =csvdt --list-options=, so =-u 0= with a file
 called =0= lying about is still a run.
 
+** Columns in csvdt's options
+
+csvdt's column options (=-u= and the like) are passed to csvdt as typed and
+count as csvdt counts them, whatever =*column-number-start*= is. The same goes
+for the lines in =--lines=, which the package writes itself: it counts them from
+1 for csvdt. Only the lines this package reports back to you follow
+=*line-number-start*=.
+
 ** What csvdt reports
 
 The help is csvdt's own =--help=, read from the program each time. The options

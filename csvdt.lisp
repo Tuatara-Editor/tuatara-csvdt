@@ -1,6 +1,6 @@
 ;;;; csvdt.lisp --- csvdt run over a buffer, a selection or banked lines, its result in a buffer of its own.
 ;;;; Copyright (C) 2025-2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.52
+;;;; Needs: Tuatara 0.90.54
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "csvdt") in
 ;;;; the init file. It drives csvdt (github.com/YardQuit/csvdt), a
@@ -457,8 +457,9 @@ thread.")
   (said nil :documentation "What csvdt said on its error output for CSVDT-JOB, without its note on widening.")
   (snapped nil :documentation "True when the selection of CSVDT-JOB began or ended inside a line and was widened to
 whole lines, for its report.")
-  (widened nil :documentation "The lines csvdt took beyond those it was told to, in the form --lines reads, when it
-widened them to whole records (a quoted field spanning lines), else NIL; for the report of CSVDT-JOB.")
+  (widened nil :documentation "The lines csvdt took beyond those it was told to, in the form --lines reads, as csvdt
+counts them (from 1), when it widened them to whole records (a quoted field spanning lines), else NIL; the report of
+CSVDT-JOB shows them through CSVDT-LINES-SHOWN.")
   (cut nil :documentation "What the narrowing cuts of the lines of CSVDT-JOB, in words, or NIL.")
   (stretches nil :documentation "The number of stretches of text CSVDT-JOB covered, for its report.")
   (limit nil :documentation "The most octets the csvdt of CSVDT-JOB was let write (CSVDT-OUTPUT-LIMIT), once it
@@ -523,6 +524,18 @@ note."
         (values (subseq said (aref starts 0) (aref ends 0))
                 (concatenate 'string (subseq said 0 start) (subseq said end)))
         (values nil said))))
+
+(defun csvdt-lines-shown (lines)
+  "LINES, line numbers csvdt names in the form --lines reads (\"2-3,9\"),
+which it counts from 1, with each number as a person sees it, as the mode line
+shows it (*LINE-NUMBER-START*). NIL stays NIL."
+  (and lines
+       (cl-ppcre:regex-replace-all
+        "[0-9]+" lines
+        (lambda (target start end match-start match-end &rest groups)
+          (declare (ignore start end groups))
+          (princ-to-string
+           (user-count-number (1- (parse-integer target :start match-start :end match-end)) :line))))))
 
 (defun csvdt-run-arguments (job)
   "The arguments JOB runs csvdt with: its own, after the --lines naming the
@@ -618,7 +631,7 @@ that wrote too much (CSVDT-OUTPUT-LIMIT) says so and shows nothing."
                                ~:[~;, selection widened to whole lines~]~
                                ~@[, widened to whole records: lines ~a~]~@[, ~a~]~@[~%~a~]"
                               (csvdt-job-arguments job) (csvdt-job-lines job) (csvdt-job-stretches job)
-                              (csvdt-job-snapped job) (csvdt-job-widened job) (csvdt-job-cut job)
+                              (csvdt-job-snapped job) (csvdt-lines-shown (csvdt-job-widened job)) (csvdt-job-cut job)
                               (and (plusp (length said)) said))))
            (progn
              (unless (or (zerop (length output))
