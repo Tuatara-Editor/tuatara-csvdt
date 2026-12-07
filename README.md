@@ -19,15 +19,19 @@ covers, how the arguments are typed and what the settings do.
 
 ## What it needs
 
-- Tuatara 0.90.52 or later.
+- Tuatara 0.90.54 or later.
 - csvdt 1.2.0 or later, a program of its own, installed apart from Tuatara. An
   older one is refused with a message saying so.
 - bwrap (bubblewrap), the sandbox csvdt runs in.
 
-On Fedora, one line:
+On Fedora, its package, checked against its list of sums:
 
 ```sh
-sudo dnf install https://github.com/YardQuit/csvdt/releases/download/rpm-release/csvdt.x86_64.rpm
+base=https://github.com/YardQuit/csvdt/releases/download/rpm-release
+curl -LO $base/csvdt.x86_64.rpm
+curl -LO $base/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
+sudo dnf install ./csvdt.x86_64.rpm
 ```
 
 Elsewhere (Ubuntu, Debian, Arch, Omarchy), its one-file program, checked

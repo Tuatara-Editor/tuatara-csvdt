@@ -637,3 +637,15 @@ line total."
            (is equal '() (csvdt::csvdt-file-arguments '("-H" "-u" "7" "--lines" "2" "-p" "x" "y") (namestring dir)))
         (sb-int:unencapsulate 'csvdt::csvdt-option-records 'count-asked))
       (is = 1 asked))))
+
+(defparameter *csvdt-test-root* (make-pathname :name nil :type nil :defaults *load-truename*)
+  "The package's directory, where its source and README are.")
+
+(define-test (csvdt csvdt-readme-names-the-needed-tuatara)
+  :description "The README names the Tuatara version that the Needs line of the source header names."
+  (let* ((source (alexandria:read-file-into-string (merge-pathnames "csvdt.lisp" *csvdt-test-root*)))
+         (readme (alexandria:read-file-into-string (merge-pathnames "README.md" *csvdt-test-root*)))
+         (needs (cl-ppcre:register-groups-bind (version) ("(?m)^;;;; Needs: Tuatara (\\S+)$" source) version))
+         (named (cl-ppcre:register-groups-bind (version) ("(?m)^- Tuatara (\\S+) or later\\.$" readme) version)))
+    (true needs)
+    (is equal needs named)))
