@@ -13,7 +13,7 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>csvdt Manual</strong>
-<small>for Tuatara 0.90.54 and later</small>
+<small>for Tuatara 0.90.63 and later</small>
 <p class="tools"><a href="all.html">All on one page</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
@@ -35,7 +35,9 @@ picking columns is csvdt's job (<code>--remove</code>, <code>-a</code>). A run t
 selection only, not the places of several cursors or of a split.</p>
 <p><code>csvdt-describe-run</code> says what a run would cover, without running it. It has no
 line of arguments to read. It counts whole lines, as they go to csvdt, and says
-nothing of the widening csvdt does to reach whole records.</p>
+nothing of the widening csvdt does to reach whole records. While a large file's
+lines are still being counted, just after it opens, it gives the number of
+stretches and says the lines are still being counted, rather than wait.</p>
 <h2 id="what-csvdt-is-given"><span class="num">2.1</span> What csvdt is given</h2>
 <p>csvdt is given the whole buffer, or the part it is narrowed to, as its input
 file. A run over the whole buffer says nothing more. A run over banked lines or

@@ -13,7 +13,7 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>csvdt Manual</strong>
-<small>for Tuatara 0.90.54 and later</small>
+<small>for Tuatara 0.90.63 and later</small>
 <p class="tools"><a href="index.html">By chapter</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
@@ -22,7 +22,7 @@
 <main>
 <article>
 <h1>csvdt Manual</h1>
-<p class="lead">for Tuatara 0.90.54 and later, every chapter on one page</p>
+<p class="lead">for Tuatara 0.90.63 and later, every chapter on one page</p>
 <p>This manual is written with modal editing on, first and foremost. Where a command also has a key that works with modal editing off, it is given as well, as the non-modal key.</p>
 <section class="chapter" id="01-what-the-csvdt-package-is">
 <h1 id="01-what-the-csvdt-package-is--what-the-csvdt-package-is">What the csvdt package is</h1>
@@ -75,7 +75,9 @@ picking columns is csvdt's job (<code>--remove</code>, <code>-a</code>). A run t
 selection only, not the places of several cursors or of a split.</p>
 <p><code>csvdt-describe-run</code> says what a run would cover, without running it. It has no
 line of arguments to read. It counts whole lines, as they go to csvdt, and says
-nothing of the widening csvdt does to reach whole records.</p>
+nothing of the widening csvdt does to reach whole records. While a large file's
+lines are still being counted, just after it opens, it gives the number of
+stretches and says the lines are still being counted, rather than wait.</p>
 <h2 id="02-what-gets-processed--what-csvdt-is-given"><span class="num">2.1</span> What csvdt is given</h2>
 <p>csvdt is given the whole buffer, or the part it is narrowed to, as its input
 file. A run over the whole buffer says nothing more. A run over banked lines or
@@ -111,9 +113,9 @@ sent as <code>\n</code> when the buffer's are <code>\r\n</code>.</p>
 <h1 id="03-arguments--arguments">Arguments</h1>
 <p class="lead">The line of csvdt options a run asks for.</p>
 <p>A run asks for csvdt's arguments in the minibuffer, as a line the way a shell
-takes one. The line starts as <code>*csvdt-default-arguments*</code>, which is <code>-H -p</code>, and
-is left selected. <code>C-c v v</code> says which csvdt will run. Its options are asked
-for in the background while you type, for completion.</p>
+takes one. The line starts as <code>*csvdt-default-arguments*</code> (chapter 5) and is
+left selected. Its options are asked for in the background while you type, for
+completion.</p>
 <div class="tablewrap"><table>
 <thead>
 <tr><th>Key</th><th>What it does</th></tr>
