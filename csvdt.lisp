@@ -1,6 +1,6 @@
 ;;;; csvdt.lisp --- csvdt run over a buffer, a selection or banked lines, its result in a buffer of its own.
 ;;;; Copyright (C) 2025-2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.54
+;;;; Needs: Tuatara 0.90.63
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "csvdt") in
 ;;;; the init file. It drives csvdt (github.com/YardQuit/csvdt), a
@@ -383,18 +383,48 @@ vector of octets the caller makes once."
                (incf start n)))
     total))
 
+(defun csvdt-lines-text (pairs)
+  "PAIRS, each (FIRST . LAST) of line numbers, in the form csvdt's --lines
+reads: \"3-5,9\"."
+  (format nil "~{~a~^,~}"
+          (loop for (first . last) in pairs
+                collect (if (= first last) (format nil "~d" first) (format nil "~d-~d" first last)))))
+
 (defun csvdt-lines-argument (rope start ranges)
   "RANGES of ROPE, each (START . END) of whole lines, as the lines they hold
 in the form csvdt's --lines reads (\"3-5,9\"), the line at START being line 1.
-Reads the text from START to the last range's end once, in pieces of 64 KB."
-  (let ((line 1) (at start) (parts '()) (piece (make-array 65536 :element-type '(unsigned-byte 8))))
+Reads the text from START to the last range's end once, in pieces of 64 KB:
+for a text whose lines are not counted yet (CSVDT-KNOWN-LINES-ARGUMENT)."
+  (let ((line 1) (at start) (pairs '()) (piece (make-array 65536 :element-type '(unsigned-byte 8))))
     (loop for (from . to) in ranges
           do (incf line (csvdt-newlines-between rope at from piece))
              (let ((last (+ line (csvdt-newlines-between rope from to piece)
                             (if (= 10 (rope-octet rope (1- to))) -1 0))))
-               (push (if (= line last) (format nil "~d" line) (format nil "~d-~d" line last)) parts)
+               (push (cons line last) pairs)
                (setf line (1+ last) at to)))
-    (format nil "~{~a~^,~}" (nreverse parts))))
+    (csvdt-lines-text (nreverse pairs))))
+
+(defun csvdt-known-line-pairs (buffer start ranges)
+  "RANGES of BUFFER's text as it is now, each (START . END), as the lines they
+reach, each (FIRST . LAST), the line at START being line 1, from the counts of
+BUFFER's lines (BUFFER-KNOWN-LINE-NUMBER): nothing read, two look-ups a
+range, each O(log n). NIL when a line's number is not known yet, as while a
+large file's lines are still being counted, so that nothing waits for the
+count."
+  (let ((base (buffer-known-line-number buffer start)))
+    (when base
+      (loop for (from . to) in ranges
+            for first = (buffer-known-line-number buffer from)
+            for last = (buffer-known-line-number buffer (max from (1- to)))
+            unless (and first last) return nil
+            collect (cons (- first base -1) (- last base -1))))))
+
+(defun csvdt-known-lines-argument (buffer start ranges)
+  "RANGES of BUFFER's text as it is now, each (START . END) of whole lines, as
+CSVDT-LINES-ARGUMENT gives them, from the counts of BUFFER's lines
+\(CSVDT-KNOWN-LINE-PAIRS); NIL while those are not known."
+  (let ((pairs (csvdt-known-line-pairs buffer start ranges)))
+    (and pairs (csvdt-lines-text pairs))))
 
 (defun csvdt-cut-note (rope input ranges)
   "What the narrowing, INPUT (START . END) of ROPE, cuts of the lines of
@@ -446,12 +476,14 @@ of it the buffer is narrowed to.")
   (ranges nil
           :documentation "The list of (START . END) of the rope of CSVDT-JOB, whole lines, that csvdt is told to take
 with --lines (CSVDT-SETTLE); NIL for all of the input.")
+  (told nil :documentation "The lines of the ranges of CSVDT-JOB in the form --lines reads, from the counts of the
+buffer's lines as the run began (CSVDT-KNOWN-LINES-ARGUMENT), or NIL for the job to count them.")
   (crlf nil :documentation "True when the lines of CSVDT-JOB end in carriage return and line feed (CRLF), which
 are taken off before the text is sent.")
   (exit nil
         :documentation "How CSVDT-JOB ended: 0 when csvdt ended well, else what SANDBOX-RUN says (:FAILED, :TIMEOUT,
 :UNAVAILABLE...).")
-  (output nil :documentation "The octets csvdt wrote for CSVDT-JOB.")
+  (output nil :documentation "What csvdt wrote for CSVDT-JOB, a rope made on the job's thread (MAKE-ROPE).")
   (lines 0 :documentation "How many lines the output of CSVDT-JOB holds (CSVDT-LINE-TOTAL), counted on the job's
 thread.")
   (said nil :documentation "What csvdt said on its error output for CSVDT-JOB, without its note on widening.")
@@ -539,10 +571,12 @@ shows it (*LINE-NUMBER-START*). NIL stays NIL."
 
 (defun csvdt-run-arguments (job)
   "The arguments JOB runs csvdt with: its own, after the --lines naming the
-lines it is to take, when it is to take only some."
+lines it is to take, when it is to take only some: as told when the run
+began, else counted now."
   (let ((ranges (csvdt-job-ranges job)))
     (if ranges
-        (list* "--lines" (csvdt-lines-argument (csvdt-job-rope job) (car (csvdt-job-input job)) ranges)
+        (list* "--lines" (or (csvdt-job-told job)
+                             (csvdt-lines-argument (csvdt-job-rope job) (car (csvdt-job-input job)) ranges))
                (csvdt-job-arguments job))
         (csvdt-job-arguments job))))
 
@@ -578,10 +612,9 @@ go."
                  (setf (csvdt-job-status job) :stopped)
                  (multiple-value-bind (widened rest)
                      (csvdt-widening-note (string-trim '(#\Space #\Newline) (or said "")))
-                   (setf (csvdt-job-output job) (if (eq how :too-much)
-                                                    (make-array 0 :element-type '(unsigned-byte 8))
-                                                    written)
-                         (csvdt-job-lines job) (csvdt-line-total (csvdt-job-output job))
+                   (setf written (if (eq how :too-much) (make-array 0 :element-type '(unsigned-byte 8)) written)
+                         (csvdt-job-lines job) (csvdt-line-total written)
+                         (csvdt-job-output job) (make-rope written)
                          (csvdt-job-widened job) widened
                          (csvdt-job-said job) (string-trim '(#\Space #\Newline) rest)
                          (csvdt-job-exit job) (if (eq how :done) 0 how)
@@ -593,8 +626,8 @@ go."
   (+ (count 10 octets)
      (if (and (plusp (length octets)) (/= (aref octets (1- (length octets))) 10)) 1 0)))
 
-(defun csvdt-fill-output (octets)
-  "Make OCTETS, as csvdt wrote them, the whole of *csvdt output*, in
+(defun csvdt-fill-output (rope)
+  "Make ROPE, what csvdt wrote (MAKE-ROPE), the whole of *csvdt output*, in
 *CSVDT-OUTPUT-MODE*, point at its start; return the buffer. It stays a
 buffer to edit and run csvdt on again, and undo brings back what it held
 before. Lines banked in that are let go, the text they stood for being
@@ -602,7 +635,7 @@ gone."
   (let ((out (find-or-make-buffer *csvdt-output-name*)))
     (clear-banks out)
     (setf (buffer-mark-active-p out) nil)
-    (delete-spans out (list (cons 0 (buffer-size out))) :replacements (list octets))
+    (delete-spans out (list (cons 0 (buffer-size out))) :replacements (list rope))
     ;; entered after the text is in, so that csv-mode finds its separator in it
     (handler-case (set-major-mode out *csvdt-output-mode*)
       (error () (set-major-mode out 'fundamental-mode)))
@@ -634,7 +667,7 @@ that wrote too much (CSVDT-OUTPUT-LIMIT) says so and shows nothing."
                               (csvdt-job-snapped job) (csvdt-lines-shown (csvdt-job-widened job)) (csvdt-job-cut job)
                               (and (plusp (length said)) said))))
            (progn
-             (unless (or (zerop (length output))
+             (unless (or (zerop (rope-octet-length output))
                          (and source (equal (buffer-name source) *csvdt-output-name*)))
                (display-buffer (csvdt-fill-output output) :at :start))
              (message "~a"
@@ -694,6 +727,7 @@ a moment."
         (let* ((whole (or (null lines) (equal lines (list input))))
                (job (make-csvdt-job :buffer buffer :program (csvdt-program) :arguments arguments :rope rope
                                     :input input :ranges (unless whole lines)
+                                    :told (unless whole (csvdt-known-lines-argument buffer (car input) lines))
                                     :crlf (buffer-crlf-p buffer) :snapped (or snapped widened)
                                     :cut (csvdt-cut-note rope input (or lines (list input)))
                                     :stretches (if whole 1 (length lines)))))
@@ -749,10 +783,21 @@ without running."
       (csvdt-run b (append banked selection) (csvdt-read-arguments)
                  :snapped (and selection (csvdt-mid-line-p (buffer-text b) selection))))))
 
+(defun csvdt-line-total-known (buffer ranges)
+  "How many lines of BUFFER RANGES, each (START . END), take in, from the counts
+of its lines (CSVDT-KNOWN-LINE-PAIRS); NIL while those are not known."
+  (let ((pairs (csvdt-known-line-pairs buffer 0 ranges)))
+    (and (or pairs (null ranges))
+         (loop for (first . last) in pairs for (start . end) in ranges
+               sum (if (< start end) (1+ (- last first)) 0)))))
+
 (defun csvdt-describe-ranges (buffer ranges)
-  "RANGES of BUFFER in words: 3 lines in 2 stretches."
-  (let ((lines (span-line-count buffer ranges)))
-    (format nil "~d line~:p in ~d stretch~:*~[es~;~:;es~]" lines (length ranges))))
+  "RANGES of BUFFER in words: 3 lines in 2 stretches; the stretches alone
+while the lines are still being counted."
+  (let ((lines (csvdt-line-total-known buffer ranges)) (stretches (length ranges)))
+    (if lines
+        (format nil "~d line~:p in ~d stretch~:*~[es~;~:;es~]" lines stretches)
+        (format nil "~d stretch~:*~[es~;~:;es~], the lines still being counted" stretches))))
 
 (define-command csvdt-describe-run (:cursors :once)
   "Say what \\[csvdt-run-dwim] would cover, and from what, without running
@@ -769,7 +814,9 @@ where a quoted field spans lines, and the run says which lines it took."
                    (format nil "csvdt would run over ~a.  Banked: ~a.  Selection: ~a."
                            (if all
                                (csvdt-describe-ranges b all)
-                               (format nil "the whole buffer, ~d line~:p" (span-line-count b (list input))))
+                               (let ((lines (csvdt-line-total-known b (list input))))
+                                 (format nil "the whole buffer, ~:[its lines still being counted~;~:*~d line~:p~]"
+                                         lines)))
                            (if banked (csvdt-describe-ranges b banked) "none")
                            (if selection (csvdt-describe-ranges b selection) "none"))))))))
 

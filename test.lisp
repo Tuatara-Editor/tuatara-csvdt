@@ -275,6 +275,43 @@ killed first; the frontend, the editor and the output."
       (is string= *csvdt-test-utc* out))
     (is equal "-H -p -u0 -i 0,replace" (first csvdt::*csvdt-history*))))
 
+;; the lines a run takes and what C-c v ? says, from the counts of the buffer's lines
+(define-test (csvdt csvdt-lines-from-the-counts)
+  (let* ((text (format nil "ab,c~%de,f~%gh,i~%jk"))
+         (rope (csvdt-test-rope text))
+         (buffer (tuatara.buffer:make-buffer "*csvdt lines*" :text text)))
+    (unwind-protect
+         (progn
+           ;; as many as counting the text gives, a narrowing's first line being line 1
+           (loop for (start ranges) in '((0 ((0 . 10))) (0 ((5 . 10))) (0 ((0 . 5) (10 . 15))) (5 ((5 . 10) (10 . 15)))
+                                         (5 ((10 . 15))) (0 ((15 . 17))) (0 ((0 . 5) (15 . 17))))
+                 do (is string= (csvdt::csvdt-lines-argument rope start ranges)
+                        (csvdt::csvdt-known-lines-argument buffer start ranges) "~a from ~d" ranges start))
+           (is = 3 (csvdt::csvdt-line-total-known buffer '((0 . 5) (10 . 17))))
+           ;; not known yet, as while a large file is counted: nothing waits for the count
+           (sb-int:encapsulate 'tuatara:buffer-known-line-number 'not-yet
+                               (lambda (function buffer byte) (declare (ignore function buffer byte)) nil))
+           (unwind-protect
+                (progn
+                  (false (csvdt::csvdt-known-lines-argument buffer 0 '((0 . 5))))
+                  (false (csvdt::csvdt-line-total-known buffer '((0 . 5))))
+                  (is string= "2 stretches, the lines still being counted"
+                      (csvdt::csvdt-describe-ranges buffer '((0 . 5) (10 . 15)))))
+             (sb-int:unencapsulate 'tuatara:buffer-known-line-number 'not-yet)))
+      (tuatara.buffer:kill-buffer buffer)))
+  ;; a run over a selection reads none of the text to find its lines once they are counted
+  (with-csvdt ()
+    (let ((counted 0))
+      (sb-int:encapsulate 'csvdt::csvdt-newlines-between 'counted
+                          (lambda (function &rest arguments) (incf counted) (apply function arguments)))
+      (unwind-protect
+           (multiple-value-bind (f editor out)
+               (csvdt-test-run "M-x c s v d t - r u n - r e g i o n RET - H SPC - p RET" :point 33 :mark 61)
+             (declare (ignore f editor))
+             (is string= (format nil "ts,x~%2026-07-26T12:00:00+02:00,b~%") out))
+        (sb-int:unencapsulate 'csvdt::csvdt-newlines-between 'counted))
+      (is = 0 counted))))
+
 (define-test (csvdt csvdt-run-region-takes-the-header)
   (with-csvdt ()
     ;; from the middle of the first row to the middle of the second: both rows, whole, the header from csvdt
@@ -599,7 +636,10 @@ line total."
     (is equal '("/usr/bin/csvdt" ("-p") ("/usr/bin/csvdt")) (subseq given 0 3))
     (is string= (format nil "ts,x~%1,a~%") (tuatara.text:octets-string (fourth given)))
     (is eql 0 (csvdt::csvdt-job-exit job))
-    (is string= (format nil "x~%a~%") (tuatara.text:octets-string (csvdt::csvdt-job-output job)))))
+    ;; made a rope on the job's thread, so that the editor's thread copies nothing to put it in
+    (true (tuatara.text:rope-p (csvdt::csvdt-job-output job)))
+    (is = 2 (csvdt::csvdt-job-lines job))
+    (is string= (format nil "x~%a~%") (tuatara:rope-string (csvdt::csvdt-job-output job)))))
 
 (define-test (csvdt readers-documented)
   (true (search "csvdt program" (documentation 'csvdt::csvdt-job-program 'function)))
