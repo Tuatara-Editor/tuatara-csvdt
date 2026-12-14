@@ -25,8 +25,8 @@ stretches and says the lines are still being counted, rather than wait.
 
 ** What csvdt is given
 
-csvdt is given the whole buffer, or the part it is narrowed to, as its input
-file. A run over the whole buffer says nothing more. A run over banked lines or
+csvdt is given the whole buffer, or the part it is narrowed to, on its standard
+input. A run over the whole buffer says nothing more. A run over banked lines or
 a selection adds =--lines= with the lines picked, counted from 1 at the start of
 the input, as in =--lines 3-5,9,20-22=. csvdt reads the input as it reads any
 file and keeps every record that touches a selected line, whole, in input

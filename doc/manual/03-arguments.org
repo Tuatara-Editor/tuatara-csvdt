@@ -59,7 +59,11 @@ The help is csvdt's own =--help=, read from the program each time. The options
 offered for completion come from =csvdt --list-options=. The package keeps them
 against the program's real path and the time it was written, so a rebuilt csvdt
 is asked again and an unchanged one is not run just to find that out. A csvdt
-too old to list its options has them read from =--help= instead.
+too old to list its options has them read from =--help= instead. When a run,
+the help or the version finds them not yet asked, csvdt is asked in the
+background and the command goes on when it answers; a run is refused if the
+buffer changed meanwhile. Pressing ~TAB~ before they are in says so. The lines
+run before, for ~M-p~, are the last 200.
 
 Nothing in the package needs updating when csvdt changes. Only one option is
 named, =--lines=, which tells csvdt which lines a run over part of a buffer

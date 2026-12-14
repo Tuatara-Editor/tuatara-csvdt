@@ -199,9 +199,11 @@ arguments at all would give the same output.")
 
 (defun csvdt-test-run (keys &rest options)
   "Run KEYS in a session (RUN-KEYS-IN-TURNS takes OPTIONS), *csvdt output*
-killed first; the frontend, the editor and the output."
+killed first, and two turns more for csvdt's options asked and its run begun
+after them to be taken in; the frontend, the editor and the output."
   (csvdt-test-forget-output)
-  (multiple-value-bind (f editor) (apply #'run-keys-in-turns (list keys) :text *csvdt-test-text* options)
+  (multiple-value-bind (f editor)
+      (apply #'run-keys-in-turns (list keys (lambda ()) (lambda ())) :text *csvdt-test-text* options)
     (values f editor (csvdt-test-output))))
 
 (define-test (csvdt csvdt-run-buffer)
@@ -250,6 +252,96 @@ killed first; the frontend, the editor and the output."
            (is = 1 (count-if #'csvdt::csvdt-options-job-p started)))
       (sb-int:unencapsulate 'csvdt::csvdt-options-kept-p 'told)
       (sb-int:unencapsulate 'tuatara:start-job-thread 'held))))
+
+(defmacro with-fake-csvdt ((&optional (program (gensym))) &body body)
+  "Run BODY with *CSVDT-PROGRAM* a script that answers --version, --list-options and --help and copies its
+input, so that a run needs no real csvdt; its options not yet kept."
+  `(with-test-directory (dir)
+     (let ((,program (namestring (merge-pathnames "csvdt" dir))))
+       (with-open-file (o ,program :direction :output :if-exists :supersede)
+         (format o "#!/bin/sh~%case \"$1\" in~%--version) echo 'csvdt 1.2.0';;~%~
+                    --list-options) printf '# csvdt-option-list 1\\n-H\\t--has-header\\t\\t\\n';;~%~
+                    --help) echo '  -H, --has-header';;~%*) cat;;~%esac~%"))
+       (sb-posix:chmod ,program #o755)
+       ;; set, not bound: the threads asking csvdt see the program and keep its options where the editor looks
+       (let ((was-program csvdt::*csvdt-program*) (was-cache csvdt::*csvdt-options-cache*))
+         (setf csvdt::*csvdt-program* ,program csvdt::*csvdt-options-cache* nil)
+         (unwind-protect (let ((csvdt::*csvdt-history* '())) ,@body)
+           (setf csvdt::*csvdt-program* was-program csvdt::*csvdt-options-cache* was-cache))))))
+
+(define-test (csvdt csvdt-asks-its-options-in-the-background)
+  ;; a run, the help and the version with nothing kept never wait for csvdt on the editor's thread
+  (with-fake-csvdt ()
+    (let ((waited '()))
+      (sb-int:encapsulate 'csvdt::csvdt-output-of 'watched
+                          (lambda (f arguments &key (interruptible t))
+                            (when interruptible (push arguments waited))
+                            (funcall f arguments :interruptible interruptible)))
+      (unwind-protect
+           (flet ((ask (keys)
+                    (setf csvdt::*csvdt-options-cache* nil)
+                    (prog1 (multiple-value-list (csvdt-test-run keys))
+                      (is equal '() waited))))
+             ;; and each does its work in the end
+             (is string= *csvdt-test-text* (third (ask "M-x c s v d t - r u n - b u f f e r RET RET")))
+             (ask "M-x c s v d t - h e l p RET")
+             (let ((help (tuatara.buffer:find-buffer "*csvdt help*")))
+               (true (and help (search "--has-header" (tuatara.buffer:buffer-string help)))))
+             (true (tuatara.frontend.fake:fake-frame-showing (first (ask "M-x c s v d t - v e r s i o n RET"))
+                                                             "csvdt 1.2.0")))
+        (sb-int:unencapsulate 'csvdt::csvdt-output-of 'watched)))))
+
+(defmacro with-options-asked-again ((function) &body body)
+  "Run BODY with FUNCTION, called with the buffer's text as csvdt's options are taken in, run just before
+that is done."
+  `(progn
+     (sb-int:encapsulate 'tuatara:work-later 'meddled
+                         (lambda (f buffer words work then &rest more)
+                           (apply f buffer words work
+                                  (lambda (records) (funcall ,function) (funcall then records)) more)))
+     (unwind-protect (progn ,@body)
+       (sb-int:unencapsulate 'tuatara:work-later 'meddled))))
+
+(define-test (csvdt csvdt-run-after-the-options-are-asked-keeps-its-input)
+  ;; a narrowing changed while the options are asked leaves the run refused, not run over the other part
+  (with-fake-csvdt ()
+    (with-options-asked-again ((lambda ()
+                                 (let ((b (tuatara.buffer:find-buffer "*scratch*")))
+                                   (tuatara.buffer:narrow-buffer b 0 5))))
+      (let ((out (nth-value 2 (csvdt-test-run "M-x c s v d t - r u n - b u f f e r RET RET"))))
+        (false out)))))
+
+(define-test (csvdt csvdt-options-changed-while-asked-are-asked-again-in-the-background)
+  ;; csvdt replaced between the ask and the run: the options are asked again as they were, never on the
+  ;; editor's thread
+  (with-fake-csvdt ()
+    (let ((waited '()) (times 0))
+      (sb-int:encapsulate 'csvdt::csvdt-output-of 'watched
+                          (lambda (f arguments &key (interruptible t))
+                            (when interruptible (push arguments waited))
+                            (funcall f arguments :interruptible interruptible)))
+      (unwind-protect
+           (with-options-asked-again ((lambda () (when (= 1 (incf times)) (setf csvdt::*csvdt-options-cache* nil))))
+             (is string= *csvdt-test-text*
+                 (nth-value 2 (csvdt-test-run "M-x c s v d t - r u n - b u f f e r RET RET")))
+             (is equal '() waited)
+             (is = 2 times))
+        (sb-int:unencapsulate 'csvdt::csvdt-output-of 'watched)))))
+
+(define-test (csvdt csvdt-history-is-capped)
+  (with-fake-csvdt ()
+    (let ((csvdt::*csvdt-history-most* 2))
+      (dolist (arguments '("-H" "-p" "-u 0"))
+        (csvdt-test-run (format nil "M-x c s v d t - r u n - b u f f e r RET ~a RET"
+                                (format nil "~{~a~^ ~}"
+                                        (map 'list (lambda (c) (if (char= c #\Space) "SPC" (string c))) arguments)))))
+      (is equal '("-u 0" "-p") csvdt::*csvdt-history*))))
+
+(define-test (csvdt csvdt-history-of-none-is-kept-empty)
+  (with-fake-csvdt ()
+    (let ((csvdt::*csvdt-history-most* 0))
+      (csvdt-test-run "M-x c s v d t - r u n - b u f f e r RET - H RET")
+      (is equal '() csvdt::*csvdt-history*))))
 
 (define-test (csvdt csvdt-keys-in-csv-mode)
   (with-csvdt ()

@@ -91,6 +91,9 @@ that out. VERSION is its --version line, asked at the same time.")
   "The csvdt command lines run, the latest first, gone back through with
 \\<minibuffer>\\[minibuffer-previous-history] while csvdt arguments are read.")
 
+(defparameter *csvdt-history-most* 200
+  "How many csvdt command lines are kept in *CSVDT-HISTORY*.")
+
 ;;; The program
 
 (defun csvdt-space-p (char)
@@ -254,6 +257,9 @@ completed from OPTIONS: three values, where it starts, POINT, and OPTIONS."
   "Complete the argument before the minibuffer's cursor from csvdt's options, in
 a list beside it: \\<minibuffer>\\[minibuffer-complete] while csvdt arguments
 are read."
+  (unless (handler-case (csvdt-options-kept-p) (error () nil))
+    (message "csvdt's options are still being asked")
+    (return-from csvdt-complete-argument nil))
   (let ((options (handler-case (csvdt-options)
                    (error (e) (message "~a" e) (return-from csvdt-complete-argument nil)))))
     (complete-in-minibuffer (lambda (text point) (csvdt-argument-at text point options))
@@ -272,7 +278,9 @@ csvdt's options are asked in the background meanwhile (CSVDT-ASK-OPTIONS-SOON)."
                            :initial *csvdt-default-arguments* :select-initial t
                            :complete #'csvdt-complete-argument :history *csvdt-history*)))
     (unless (equal line (first *csvdt-history*))
-      (push line *csvdt-history*))
+      (push line *csvdt-history*)
+      (when (> (length *csvdt-history*) *csvdt-history-most*)
+        (setf *csvdt-history* (subseq *csvdt-history* 0 (max 0 *csvdt-history-most*)))))
     (csvdt-split-arguments line)))
 
 ;;; What the arguments say
@@ -702,16 +710,10 @@ reads --lines.")
               get a newer csvdt from github.com/YardQuit/csvdt"
              *csvdt-program* line *csvdt-version-needed*))))
 
-(defun csvdt-run (buffer ranges arguments &key snapped)
-  "Run csvdt with ARGUMENTS over BUFFER and show what it writes in *csvdt
-output*. It is given all of the buffer, or of the part it is narrowed to, as
-its input, and told to take only the lines of RANGES, each (START . END), by
---lines, which widens them to whole records where a quoted field spans lines
-and says so; with no RANGES it takes all. SNAPPED says the selection began or
-ended inside a line. The run goes on in the background when it takes more than
-a moment."
-  (let* ((directory (buffer-directory buffer))
-         (files (csvdt-file-arguments arguments directory)))
+(defun csvdt-start-run (buffer rope input ranges arguments snapped)
+  "Start csvdt over ROPE, BUFFER's text, of which INPUT, (START . END), is the
+part it is given, as CSVDT-RUN says, csvdt's options being kept already."
+  (let ((files (csvdt-file-arguments arguments (buffer-directory buffer))))
     (csvdt-check-version)
     (when files
       (refuse "csvdt would read ~{~a~^, ~} and leave the selection out; ~
@@ -719,20 +721,49 @@ a moment."
              files))
     (when (running-job buffer 'csvdt-job)
       (refuse "~a" (substitute-command-keys "csvdt is still running over this buffer: \\[stop-job] stops it")))
-    (let* ((rope (buffer-text buffer))
-           (input (cons (buffer-start buffer) (buffer-end buffer))))
-      (multiple-value-bind (lines widened) (csvdt-settle rope input ranges)
-        (when (and ranges (null lines))
-          (refuse "Nothing to run csvdt on: the selection lies outside the part of the buffer narrowed to"))
-        (let* ((whole (or (null lines) (equal lines (list input))))
-               (job (make-csvdt-job :buffer buffer :program (csvdt-program) :arguments arguments :rope rope
-                                    :input input :ranges (unless whole lines)
-                                    :told (unless whole (csvdt-known-lines-argument buffer (car input) lines))
-                                    :crlf (buffer-crlf-p buffer) :snapped (or snapped widened)
-                                    :cut (csvdt-cut-note rope input (or lines (list input)))
-                                    :stretches (if whole 1 (length lines)))))
-          (start-job-thread job #'csvdt-work :name "tuatara csvdt" :details (format nil "~{~a~^ ~}" arguments))
-          (take-in-soon job *csvdt-wait* "Running csvdt"))))))
+    (multiple-value-bind (lines widened) (csvdt-settle rope input ranges)
+      (when (and ranges (null lines))
+        (refuse "Nothing to run csvdt on: the selection lies outside the part of the buffer narrowed to"))
+      (let* ((whole (or (null lines) (equal lines (list input))))
+             (job (make-csvdt-job :buffer buffer :program (csvdt-program) :arguments arguments :rope rope
+                                  :input input :ranges (unless whole lines)
+                                  :told (unless whole (csvdt-known-lines-argument buffer (car input) lines))
+                                  :crlf (buffer-crlf-p buffer) :snapped (or snapped widened)
+                                  :cut (csvdt-cut-note rope input (or lines (list input)))
+                                  :stretches (if whole 1 (length lines)))))
+        (start-job-thread job #'csvdt-work :name "tuatara csvdt" :details (format nil "~{~a~^ ~}" arguments))
+        (take-in-soon job *csvdt-wait* "Running csvdt")))))
+
+(defun csvdt-run (buffer ranges arguments &key snapped)
+  "Run csvdt with ARGUMENTS over BUFFER and show what it writes in *csvdt
+output*. It is given all of the buffer, or of the part it is narrowed to, as
+its input, and told to take only the lines of RANGES, each (START . END), by
+--lines, which widens them to whole records where a quoted field spans lines
+and says so; with no RANGES it takes all. SNAPPED says the selection began or
+ended inside a line. When csvdt's options are not kept yet they are asked in
+the background first, and the run starts when they are in, unless the buffer
+has changed or been narrowed otherwise meanwhile. The run goes on in the
+background when it takes more than a moment."
+  (csvdt-run-over buffer (buffer-text buffer) (cons (buffer-start buffer) (buffer-end buffer)) ranges arguments
+                  snapped))
+
+(defun csvdt-run-over (buffer rope input ranges arguments snapped)
+  "CSVDT-RUN over ROPE, BUFFER's text, of which INPUT, (START . END), is the
+part it is given. Asks csvdt's options in the background again when they are
+not kept still as the run is about to start."
+  (csvdt-program)
+  (if (csvdt-options-kept-p)
+      (csvdt-start-run buffer rope input ranges arguments snapped)
+      (take-in-soon
+       (work-later buffer "asking csvdt for its options"
+                   (lambda () (csvdt-option-records :interruptible nil))
+                   (lambda (records)
+                     (declare (ignore records))
+                     (unless (and (eq rope (buffer-text buffer))
+                                  (equal input (cons (buffer-start buffer) (buffer-end buffer))))
+                       (refuse "The buffer changed while csvdt was asked for its options: run it again"))
+                     (csvdt-run-over buffer rope input ranges arguments snapped)))
+       *csvdt-wait* "Asking csvdt")))
 
 ;;; The commands
 
@@ -823,11 +854,18 @@ where a quoted field spans lines, and the run says which lines it took."
 (define-command csvdt-help (:cursors :once)
   "Show csvdt's own --help, read from the program each time, so that it is
 always that of the csvdt that runs."
-  (show-help-pieces (ansi-pieces (csvdt-help-text)) :name "*csvdt help*"))
+  (take-in-soon
+   (work-later (current-buffer) "asking csvdt for its help" (lambda () (csvdt-help-text :interruptible nil))
+               (lambda (text) (show-help-pieces (ansi-pieces text) :name "*csvdt help*")))
+   *csvdt-wait* "Asking csvdt"))
 
 (define-command csvdt-version (:cursors :once)
   "Say which csvdt runs, and which time zone database is built into it."
-  (message "~a" (csvdt-version-string)))
+  (take-in-soon
+   (work-later (current-buffer) "asking csvdt for its version"
+               (lambda () (csvdt-version-string :interruptible nil))
+               (lambda (line) (message "~a" line)))
+   *csvdt-wait* "Asking csvdt"))
 
 ;;; Keys
 
