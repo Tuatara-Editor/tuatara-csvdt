@@ -39,8 +39,8 @@ nothing of the widening csvdt does to reach whole records. While a large file's
 lines are still being counted, just after it opens, it gives the number of
 stretches and says the lines are still being counted, rather than wait.</p>
 <h2 id="what-csvdt-is-given"><span class="num">2.1</span> What csvdt is given</h2>
-<p>csvdt is given the whole buffer, or the part it is narrowed to, as its input
-file. A run over the whole buffer says nothing more. A run over banked lines or
+<p>csvdt is given the whole buffer, or the part it is narrowed to, on its standard
+input. A run over the whole buffer says nothing more. A run over banked lines or
 a selection adds <code>--lines</code> with the lines picked, counted from 1 at the start of
 the input, as in <code>--lines 3-5,9,20-22</code>. csvdt reads the input as it reads any
 file and keeps every record that touches a selected line, whole, in input

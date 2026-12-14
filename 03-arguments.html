@@ -71,7 +71,11 @@ for the lines in <code>--lines</code>, which the package writes itself: it count
 offered for completion come from <code>csvdt --list-options</code>. The package keeps them
 against the program's real path and the time it was written, so a rebuilt csvdt
 is asked again and an unchanged one is not run just to find that out. A csvdt
-too old to list its options has them read from <code>--help</code> instead.</p>
+too old to list its options has them read from <code>--help</code> instead. When a run,
+the help or the version finds them not yet asked, csvdt is asked in the
+background and the command goes on when it answers; a run is refused if the
+buffer changed meanwhile. Pressing <kbd>TAB</kbd> before they are in says so. The lines
+run before, for <kbd>M-p</kbd>, are the last 200.</p>
 <p>Nothing in the package needs updating when csvdt changes. Only one option is
 named, <code>--lines</code>, which tells csvdt which lines a run over part of a buffer
 means. The tests hold it to an option csvdt still reports, and fail if any
