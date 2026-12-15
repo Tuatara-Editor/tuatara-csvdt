@@ -1,6 +1,6 @@
 ;;;; csvdt.lisp --- csvdt run over a buffer, a selection or banked lines, its result in a buffer of its own.
 ;;;; Copyright (C) 2025-2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.63
+;;;; Needs: Tuatara 0.90.66
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "csvdt") in
 ;;;; the init file. It drives csvdt (github.com/YardQuit/csvdt), a
@@ -856,7 +856,7 @@ where a quoted field spans lines, and the run says which lines it took."
 always that of the csvdt that runs."
   (take-in-soon
    (work-later (current-buffer) "asking csvdt for its help" (lambda () (csvdt-help-text :interruptible nil))
-               (lambda (text) (show-help-pieces (ansi-pieces text) :name "*csvdt help*")))
+               (lambda (text) (show-help-pieces (ansi-pieces (escape-key-marks text)) :name "*csvdt help*")))
    *csvdt-wait* "Asking csvdt"))
 
 (define-command csvdt-version (:cursors :once)

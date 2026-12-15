@@ -291,6 +291,22 @@ input, so that a run needs no real csvdt; its options not yet kept."
                                                              "csvdt 1.2.0")))
         (sb-int:unencapsulate 'csvdt::csvdt-output-of 'watched)))))
 
+(define-test (csvdt csvdt-help-shows-key-marks-as-codes)
+  ;; the program's own words are never read as the marks of keys
+  (with-fake-csvdt ()
+    (sb-int:encapsulate 'csvdt::csvdt-help-text 'marked
+                        (lambda (f &rest arguments)
+                          (declare (ignore f arguments))
+                          (format nil "odd ~a help ~a here" (code-char #xFDD0) (code-char #xFDD1))))
+    (unwind-protect
+         (progn
+           (csvdt-test-run "M-x c s v d t - h e l p RET")
+           (let ((text (tuatara.buffer:buffer-string (tuatara.buffer:find-buffer "*csvdt help*"))))
+             (false (find (code-char #xFDD0) text))
+             (false (find (code-char #xFDD1) text))
+             (true (search "<FDD0>" text))))
+      (sb-int:unencapsulate 'csvdt::csvdt-help-text 'marked))))
+
 (defmacro with-options-asked-again ((function) &body body)
   "Run BODY with FUNCTION, called with the buffer's text as csvdt's options are taken in, run just before
 that is done."

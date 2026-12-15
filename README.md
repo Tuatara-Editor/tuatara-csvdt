@@ -19,7 +19,7 @@ covers, how the arguments are typed and what the settings do.
 
 ## What it needs
 
-- Tuatara 0.90.63 or later.
+- Tuatara 0.90.66 or later.
 - csvdt 1.2.0 or later, a program of its own, installed apart from Tuatara. An
   older one is refused with a message saying so.
 - bwrap (bubblewrap), the sandbox csvdt runs in.
