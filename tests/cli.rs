@@ -9943,3 +9943,60 @@ fn twelve_hour_is_one_action_among_the_others() {
         .code(2)
         .stderr(predicate::str::contains("cannot be used with"));
 }
+
+/// The last second of 9999 on a clock behind UTC is an instant in year 10000,
+/// past what jiff's Timestamp holds, and still a reading RFC3339 can write;
+/// the zone's rules are asked about it all the same. The first moment of
+/// 0001 is on Tokyo's local mean time, +09:18:59, which RFC3339 cannot write.
+#[test]
+fn twelve_hour_reads_the_ends_of_the_year_range() {
+    for clock in ["-11:00", "-12:00", "+14:00"] {
+        csvdt()
+            .args(["-H", "-p", "-i", "0,before", &format!("-t0,{clock}")])
+            .write_stdin("when\n9999/12/31 11:59:59 PM\n0001/01/01 12:00 AM\n")
+            .assert()
+            .success()
+            .stdout(format!(
+                "from_twelve_hour>,when\n\
+                 9999-12-31T23:59:59{clock},9999/12/31 11:59:59 PM\n\
+                 0001-01-01T00:00:00{clock},0001/01/01 12:00 AM\n"));
+    }
+    csvdt()
+        .args(["-t0,local", "-i", "0,replace"])
+        .env("TZ", "Pacific/Pago_Pago")
+        .write_stdin("9999/12/31 11:59:59 PM\n")
+        .assert()
+        .success()
+        .stdout("9999-12-31T23:59:59-11:00\n");
+    csvdt()
+        .args(["-t0,local", "-i", "0,replace"])
+        .env("TZ", "Asia/Tokyo")
+        .write_stdin("0001/01/01 12:00 AM\n")
+        .assert()
+        .failure()
+        .code(1)
+        .stdout("parse_err\n");
+}
+
+/// The leap second at the end of 2016 was 6:59:60 PM in New York and 8:59:60
+/// AM the next morning in Tokyo. Each reading converts on its own zone's
+/// clock, and the same face on the other zone's clock is a damaged value.
+#[test]
+fn twelve_hour_local_reads_a_leap_second_only_where_the_zone_had_it() {
+    for (zone, real, wrong) in [
+        ("America/New_York", "2016/12/31 6:59:60 PM", "2017/01/01 8:59:60 AM"),
+        ("Asia/Tokyo", "2017/01/01 8:59:60 AM", "2016/12/31 6:59:60 PM"),
+    ] {
+        let expected = match zone {
+            "America/New_York" => "2016-12-31T18:59:60-05:00",
+            _ => "2017-01-01T08:59:60+09:00",
+        };
+        csvdt()
+            .args(["-t0,local", "-i", "0,replace"])
+            .env("TZ", zone)
+            .write_stdin(format!("{real}\n{wrong}\n"))
+            .assert()
+            .success()
+            .stdout(format!("{expected}\nparse_err\n"));
+    }
+}
