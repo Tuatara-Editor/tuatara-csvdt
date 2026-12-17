@@ -71,18 +71,21 @@ run_check() {
     local name=$1 kind=$2
     if [ -n "$wanted" ] && [ "$wanted" != "$name" ]; then return 0; fi
     ran=$((ran + 1))
-    local output status
+    local output status messages=
     case $kind in
         python) output=$(python3 "$name.py" "$seed" 2>&1); status=$? ;;
         emacs)
+            # The check writes its own lines to stdout with princ, and the
+            # front end's messages (csvdt's summaries and refusals, some of
+            # them several lines long) reach stderr under --batch. Kept
+            # apart, so a passing check shows only its own lines and a
+            # failing one shows both.
+            messages=$(mktemp)
             output=$(CSVDT_ROOT="$root" "$emacs" -Q --batch \
                 --eval "(progn (add-to-list 'load-path \"$root/emacs\")
                                (setq csvdt-executable \"$CSVDT\"))" \
-                -l "$name.el" 2>&1)
+                -l "$name.el" 2>"$messages")
             status=$?
-            # csvdt's own run summaries reach stderr under --batch; keep the
-            # check's own lines, which are the ones that say anything here.
-            output=$(printf '%s\n' "$output" | grep -v '^csvdt')
             ;;
     esac
     if [ $status -eq 0 ]; then
@@ -93,7 +96,10 @@ run_check() {
         failed=$((failed + 1))
         printf '  FAIL %s\n' "$name"
         printf '%s\n' "$output" | sed 's/^/       /'
+        [ -n "$messages" ] && sed 's/^/       /' "$messages"
     fi
+    [ -n "$messages" ] && rm -f "$messages"
+    return 0
 }
 
 section "csvdt against another implementation"
