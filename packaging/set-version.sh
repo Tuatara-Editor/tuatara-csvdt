@@ -75,12 +75,17 @@ sed -i "1,$((changelog_at - 1)){
 # sentence about what went wrong at an earlier release names that release,
 # and rewriting it moves the blame onto this one. Nothing here can tell the
 # two apart, so the lines are printed below and read by a person.
-rewrote=$(grep -Fn "$old" README.md packaging/rpm/README.md || true)
-# Only where it is not part of a longer number: M11.2.0 in a TZ rule holds
-# 1.2.0, and so does 1.2.0.5, while a version ending a sentence is still the
+#
+# A mention is the version standing on its own: not inside a longer number
+# (M11.2.0 in a TZ rule holds 1.2.0, and so does 1.2.0.5), and not a TZ rule
+# shaped like it (M3.2.0), while a version ending a sentence is still the
 # version. perl, because sed has no lookaround, and a pattern that consumed
-# the character after one mention missed a second straight after it.
-perl -pi -e "s/(?<![0-9.])\Q$old\E(?![0-9]|\.[0-9])/$new/g" README.md packaging/rpm/README.md
+# the character after one mention missed a second straight after it. The
+# same pattern picks the lines listed and the text rewritten.
+mention='(?<![0-9.M])\Q$ENV{OLD}\E(?![0-9]|\.[0-9])'
+rewrote=$(OLD=$old perl -ne "print \"\$ARGV:\$.:\$_\" if /$mention/; close ARGV if eof" \
+              README.md packaging/rpm/README.md)
+OLD=$old NEW=$new perl -pi -e "s/$mention/\$ENV{NEW}/g" README.md packaging/rpm/README.md
 
 # And the changelog's heading, which is the one line in that file that is
 # about the release being made rather than about one already made.
