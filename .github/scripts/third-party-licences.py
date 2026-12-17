@@ -2,6 +2,7 @@
 """Writes the licence texts of the crates compiled into csvdt for one target.
 
     third-party-licences.py TARGET OUTPUT [--manifest-path Cargo.toml]
+                            [--rust-std DIRECTORY]
 
 MIT and the other licences csvdt's dependencies use require their notice to
 travel with a binary, so a release carries this file.  It is built from
@@ -17,6 +18,14 @@ leaves in the binary is code csvdt's own crates generated.  jiff-static is
 the one csvdt meets, and it is behind a feature csvdt does not enable.
 csvdt itself is left out, since the release carries its LICENSE.
 
+The Rust standard library is compiled in as well, and its notice is not a
+crate's.  With --rust-std, the file ends with it: DIRECTORY is a copy of the
+share/doc/rust directory of the toolchain that built the binary, holding
+COPYRIGHT-library.html and the licences/ texts it names by identifier.  The
+notice is written as text, then the text of every licence and exception its
+in-tree section names.  The out-of-tree section carries its dependencies'
+texts itself.  A licence named with no text stops the run, as for a crate.
+
 For each crate the file gives the name, version, licence expression and the
 full text of every licence file the crate ships (LICENSE*, COPYING*,
 UNLICENSE*, NOTICE*, and the file named by `license-file`), read from the
@@ -27,6 +36,7 @@ recognise in a file fails the same way, and is dealt with by adding it to
 LICENCES.
 """
 import argparse
+import html.parser
 import json
 import os
 import re
@@ -54,17 +64,20 @@ LICENCES = {
 FILE_NAME = re.compile(r"^(licen[cs]e|copying|unlicense|notice)", re.I)
 
 
-def licence_ids(expression):
+def licence_ids(expression, exceptions=False):
     """The licence identifiers named by the SPDX EXPRESSION, sorted.
 
-    Operators, parentheses and "WITH" exceptions are dropped; crates.io also
-    still holds old expressions that join with "/", read here as OR.
+    Operators and parentheses are dropped, and so are "WITH" exceptions
+    unless EXCEPTIONS is set; crates.io also still holds old expressions that
+    join with "/", read here as OR.
     """
     words = [w for w in re.split(r"[\s()/]+", expression or "") if w]
     ids = set()
     for index, word in enumerate(words):
         # The word after WITH is an exception to the licence before it.
-        if word not in ("AND", "OR", "WITH") and words[index - 1] != "WITH":
+        if word in ("AND", "OR", "WITH"):
+            continue
+        if exceptions or index == 0 or words[index - 1] != "WITH":
             ids.add(word)
     return sorted(ids)
 
@@ -185,6 +198,77 @@ def render(packages):
     return header + "\n".join(sections)
 
 
+class _Text(html.parser.HTMLParser):
+    """An HTML document's text: a line break at each block, a <pre> as laid
+    out, every other run of whitespace one space, and nothing of the <head>."""
+
+    BLOCKS = {"p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "br", "pre", "tr"}
+
+    def __init__(self):
+        super().__init__()
+        self.parts, self.pre, self.head = [], 0, 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.BLOCKS:
+            self.parts.append("\n")
+        self.pre += tag == "pre"
+        self.head += tag == "head"
+
+    def handle_endtag(self, tag):
+        if tag in self.BLOCKS:
+            self.parts.append("\n")
+        self.pre -= tag == "pre" and self.pre > 0
+        self.head -= tag == "head" and self.head > 0
+
+    def handle_data(self, data):
+        if not self.head:
+            self.parts.append(data if self.pre else re.sub(r"\s+", " ", data))
+
+    def text(self):
+        lines = (line.rstrip() for line in "".join(self.parts).split("\n"))
+        return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip() + "\n"
+
+
+def rust_std_section(directory):
+    """The Rust standard library's part of the output, from DIRECTORY, a copy
+    of a toolchain's share/doc/rust.  Raises ValueError where the notice is
+    missing or names a licence whose text is not there."""
+    try:
+        with open(os.path.join(directory, "COPYRIGHT-library.html"), encoding="utf-8") as handle:
+            notice = handle.read()
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"Rust standard library: cannot read its notice: {error}")
+    start = notice.find('id="in-tree-files"')
+    end = notice.find('id="out-of-tree-dependencies"')
+    if start < 0 or end < start:
+        raise ValueError("Rust standard library: the notice has no in-tree section")
+    in_tree = _Text()
+    in_tree.feed(notice[start:end])
+    ids = set()
+    for expression in re.findall(r"License:\s*(.+)", in_tree.text()):
+        ids.update(licence_ids(expression, exceptions=True))
+    texts, problems = [], []
+    for licence in sorted(ids):
+        path = os.path.join(directory, "licenses", f"{licence}.txt")
+        try:
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+        except (OSError, UnicodeDecodeError):
+            text = ""
+        if not text.strip():
+            problems.append(f"Rust standard library: no text for {licence}")
+        texts.append(f"\n--- {licence} ---\n\n{text.rstrip()}\n")
+    if problems:
+        raise ValueError("\n".join(problems))
+    whole = _Text()
+    whole.feed(notice)
+    return (f"{'=' * 72}\nThe Rust standard library\n"
+            f"Licences: {', '.join(sorted(ids))}, and those of the "
+            f"dependencies listed in its notice\n\n"
+            f"--- COPYRIGHT-library.html, as text ---\n\n{whole.text()}"
+            + "".join(texts))
+
+
 def metadata_for(target, manifest_path):
     """`cargo metadata` output for TARGET, from the locked dependency set."""
     result = subprocess.run(
@@ -200,10 +284,14 @@ def main(argv):
                                        "x86_64-unknown-linux-musl")
     parser.add_argument("output", help="file to write")
     parser.add_argument("--manifest-path", default="Cargo.toml")
+    parser.add_argument("--rust-std", metavar="DIRECTORY",
+                        help="a copy of the building toolchain's share/doc/rust")
     args = parser.parse_args(argv)
     packages = binary_crates(metadata_for(args.target, args.manifest_path))
     try:
         text = render(packages)
+        if args.rust_std:
+            text += "\n" + rust_std_section(args.rust_std)
     except ValueError as error:
         print(f"Licence texts are missing for {args.target}:\n{error}",
               file=sys.stderr)

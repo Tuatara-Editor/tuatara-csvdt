@@ -113,8 +113,9 @@ current build of that same version.
 rather than `sha256sum`. On Windows, rename the download to `csvdt.exe` and
 put it in a directory on `PATH`.
 
-The binaries contain third-party crates whose licences require their notice to
-go with the binary. Their texts are in `THIRD-PARTY-LICENSES.txt` on the same
+The binaries contain third-party crates and the Rust standard library, whose
+licences require their notice to go with the binary. Their texts are in
+`THIRD-PARTY-LICENSES.txt` on the same
 release page (one `THIRD-PARTY-LICENSES-<target>.txt` per platform when the
 platforms use different crates, named by the same target triple as the
 binary). Keep the file with the binary if you pass the binary on.
@@ -903,8 +904,10 @@ csvdt is built on, and checked against, the work of others.
 
 GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
 
-The prebuilt binaries also contain third-party crates under their own licences
-(MIT, Apache-2.0, Unlicense, Boost and others). Their texts are published with
+The prebuilt binaries also contain third-party crates and the Rust standard
+library under their own licences (MIT, Apache-2.0, Unlicense, Boost and
+others). Their texts, with the standard library's notice from the toolchain
+that built each binary, are published with
 the binaries as `THIRD-PARTY-LICENSES.txt`, or one file per platform; see
 [Prebuilt binary](#prebuilt-binary-any-linux-macos-windows). The Fedora
 package installs a list of them as `LICENSE.dependencies`. The file is made by

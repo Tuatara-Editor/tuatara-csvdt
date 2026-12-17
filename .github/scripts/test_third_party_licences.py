@@ -243,5 +243,67 @@ class MissingTest(unittest.TestCase):
             self.assertIn("a 1.0.0", str(caught.exception))
 
 
+NOTICE = """<!DOCTYPE html><html><head><title>Notices</title></head><body>
+<h1>Copyright notices for The Rust Standard Library</h1>
+<h2 id="in-tree-files">In-tree files</h2>
+<p>File/Directory: .</p><p>License: Apache-2.0 OR MIT</p>
+<p>File/Directory: library/x</p><p>License: Apache-2.0 WITH LLVM-exception AND (Apache-2.0 OR MIT)</p>
+<h2 id="out-of-tree-dependencies">Out-of-tree dependencies</h2>
+<h3>dep-1.0</h3><p>License: Zlib</p><pre>  This software is provided 'as-is',
+    without any express or implied warranty.</pre>
+</body></html>
+"""
+
+
+def rust_doc(root, notice=NOTICE, texts=("Apache-2.0", "MIT", "LLVM-exception")):
+    """A copy of share/doc/rust in ROOT: the NOTICE and a text for each of TEXTS."""
+    os.makedirs(os.path.join(root, "licenses"))
+    with open(os.path.join(root, "COPYRIGHT-library.html"), "w") as handle:
+        handle.write(notice)
+    for licence in texts:
+        with open(os.path.join(root, "licenses", f"{licence}.txt"), "w") as handle:
+            handle.write(f"text of {licence}\n")
+    return root
+
+
+class RustStdTest(unittest.TestCase):
+    def test_the_notice_and_each_in_tree_licence_and_exception(self):
+        with tempfile.TemporaryDirectory() as root:
+            text = licences.rust_std_section(rust_doc(root))
+        self.assertIn("The Rust standard library", text)
+        self.assertIn("Licences: Apache-2.0, LLVM-exception, MIT,", text)
+        for licence in ("Apache-2.0", "MIT", "LLVM-exception"):
+            self.assertIn(f"--- {licence} ---\n\ntext of {licence}", text)
+
+    def test_an_out_of_tree_licence_needs_no_file_of_its_own(self):
+        with tempfile.TemporaryDirectory() as root:
+            text = licences.rust_std_section(rust_doc(root))
+        self.assertNotIn("--- Zlib ---", text)
+        self.assertIn("  This software is provided 'as-is',\n    without", text)
+
+    def test_the_head_is_not_text(self):
+        with tempfile.TemporaryDirectory() as root:
+            text = licences.rust_std_section(rust_doc(root))
+        self.assertNotIn("Notices", text.split("as text ---")[1].split("Copyright")[0])
+
+    def test_a_licence_named_with_no_text_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ValueError) as caught:
+                licences.rust_std_section(rust_doc(root, texts=("Apache-2.0", "MIT")))
+        self.assertIn("no text for LLVM-exception", str(caught.exception))
+
+    def test_a_missing_notice_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ValueError) as caught:
+                licences.rust_std_section(root)
+        self.assertIn("cannot read its notice", str(caught.exception))
+
+    def test_a_notice_without_its_sections_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ValueError) as caught:
+                licences.rust_std_section(rust_doc(root, notice="<p>License: MIT</p>"))
+        self.assertIn("no in-tree section", str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

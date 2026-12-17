@@ -260,6 +260,25 @@ jobs:
             "${{ matrix.target }}" "$(rustc --version)" \
             > "staged/rustc-${{ matrix.target }}"
 
+      # The standard library is compiled into the binary too, and its notice
+      # and the licence texts that notice names travel with the toolchain.
+      # Taken from the one that builds this leg, so the release names what
+      # each binary holds; a toolchain without them stops the leg here rather
+      # than publishing a binary without its notice.
+      - name: Stage the standard library's notice
+        shell: bash
+        run: |
+          sysroot=$(rustc --print sysroot)
+          if command -v cygpath >/dev/null; then sysroot=$(cygpath -u "$sysroot"); fi
+          doc="$sysroot/share/doc/rust"
+          if [ ! -f "$doc/COPYRIGHT-library.html" ] || [ ! -d "$doc/licenses" ]; then
+            echo "::error::$doc holds no COPYRIGHT-library.html and licenses/, so the standard library's licence notice cannot be published with this binary."
+            exit 1
+          fi
+          mkdir -p "staged/rust-std-${{ matrix.target }}/licenses"
+          cp "$doc/COPYRIGHT-library.html" "staged/rust-std-${{ matrix.target }}/"
+          cp "$doc"/licenses/*.txt "staged/rust-std-${{ matrix.target }}/licenses/"
+
       # Bounded, because an unbounded wait can hang with no output and no way
       # to tell what apt is waiting on, and a step that hangs to the job
       # timeout leaves no log at all, so the one thing that would name the
@@ -450,9 +469,10 @@ jobs:
           chmod +x release/csvdt-x86_64-unknown-linux-musl
           ls -l release
 
-      # The licences of the crates compiled into each binary. MIT, Apache-2.0
-      # and the rest require their notice to travel with the binary, and a
-      # release carries nothing else of them. The crates differ by target
+      # The licences of the crates compiled into each binary, and of the
+      # standard library, from the notice each leg's toolchain carried. MIT,
+      # Apache-2.0 and the rest require their notice to travel with the
+      # binary, and a release carries nothing else of them. The crates differ by target
       # (libc is Unix only, the windows-* ones are Windows only), so the text
       # is made per target from the lock the legs built with, and one file is
       # published when every target gives the same text, one per target when
@@ -467,7 +487,8 @@ jobs:
             target=$(basename "$dir")
             target="${target#csvdt-}"
             python3 ci/.github/scripts/third-party-licences.py \
-              "$target" "licences/$target.txt"
+              "$target" "licences/$target.txt" \
+              --rust-std "$dir/rust-std-$target"
           done
           if [ "$(sha256sum licences/*.txt | cut -d' ' -f1 | sort -u | wc -l)" -eq 1 ]; then
             cp "$(ls licences/*.txt | head -1)" release/THIRD-PARTY-LICENSES.txt
@@ -663,7 +684,7 @@ jobs:
           | \`csvdt-x86_64-apple-darwin\` | macOS Intel |
           | \`csvdt-x86_64-pc-windows-msvc.exe\` | Windows x86-64 |
 
-          \`THIRD-PARTY-LICENSES.txt\` holds the licence texts of the crates compiled into the binaries, as the licences require (one \`THIRD-PARTY-LICENSES-<target>.txt\` per platform when the platforms use different crates). Keep it with the binary if you pass the binary on.
+          \`THIRD-PARTY-LICENSES.txt\` holds the licence texts of the crates and the Rust standard library compiled into the binaries, as the licences require (one \`THIRD-PARTY-LICENSES-<target>.txt\` per platform when the platforms use different crates). Keep it with the binary if you pass the binary on.
 
           Verify a download against \`SHA256SUMS\` before use, then install it under the name it is invoked by. The assets carry a target triple because this page holds every platform, but the command is \`csvdt\` -- what the documentation and the Emacs front end both call it:
 
