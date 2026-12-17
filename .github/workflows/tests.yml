@@ -39,6 +39,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Nothing here pushes, and a token left in .git/config is readable
+          # by every dependency build script the tests compile.
+          persist-credentials: false
 
       # --locked: the build uses exactly the committed Cargo.lock, and fails
       # if Cargo.toml has moved without it, so a dependency change is made in
@@ -53,6 +57,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Nothing here pushes, and a token left in .git/config is readable
+          # by every dependency build script the tests compile.
+          persist-credentials: false
 
       # The Emacs tests drive a real csvdt rather than a mock, since the whole
       # point of the package is that it asks the binary what it can do.
