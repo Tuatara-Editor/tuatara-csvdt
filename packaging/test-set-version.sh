@@ -18,7 +18,9 @@ lookalike=$(printf '%s' "$old" | tr '.' 'x')
 echo "text naming $lookalike" >> README.md
 # The old version with a digit on either side, as M11.2.0 holds 1.2.0 in a
 # POSIX TZ rule.
-echo "rule M1$old and number ${old}5" >> README.md
+echo "rule M1$old and number ${old}5 and ${old}.5" >> README.md
+# Two mentions a space apart, and one ending a sentence, are all the version.
+echo "pair $old $old, then $old." >> README.md
 
 if packaging/set-version.sh "$old-rc1" >/dev/null 2>&1; then
     echo "FAIL: a pre-release suffix was accepted" >&2
@@ -29,7 +31,11 @@ if ! grep -qF "text naming $lookalike" README.md; then
     echo "FAIL: '$lookalike' was rewritten as though its x were a dot" >&2
     exit 1
 fi
-if ! grep -qF "rule M1$old and number ${old}5" README.md; then
+if ! grep -qF "pair 9.8.7 9.8.7, then 9.8.7." README.md; then
+    echo "FAIL: a mention next to another, or ending a sentence, was missed" >&2
+    exit 1
+fi
+if ! grep -qF "rule M1$old and number ${old}5 and ${old}.5" README.md; then
     echo "FAIL: the version was rewritten inside a longer number" >&2
     exit 1
 fi
