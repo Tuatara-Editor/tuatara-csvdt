@@ -36,14 +36,19 @@ name the database compiled into this build does not know is refused rather
 than answered, and so are rules that will not parse, since falling through
 to UTC would report a plausible timestamp for a zone nobody asked for.
 .IP
-No other conversion reads it.
+.B \-t/\-\-twelve\-hour
+with
+.B local
+reads it the same way; no other conversion does.
 .BR \-u ,
 .BR \-o ,
 .BR \-d ,
 .B \-s
 and
 .B \-r
-work from the offset the record already carries, and so give the same
+work from the offset the record already carries, and
+.B \-t
+with an offset from the one the command gives, and so give the same
 answer on any machine.
 .TP
 .B TMPDIR
@@ -59,7 +64,7 @@ and the two families spell it differently.
 .SH FILES
 .TP
 .I $TMPDIR/csvdt\-widest\-<pid>\-<random>.csv
-The only file csvdt creates unasked.
+The only file csvdt creates unasked, and only for a moment.
 .B \-\-flexible=widest
 reads its input twice, once to find the widest record and once to pad every
 row out to it, so an input that cannot be rewound is copied here first: a
@@ -67,10 +72,11 @@ pipe, or standard input. A file argument is read twice directly and no copy
 is made.
 .IP
 Created with mode 0600, since the copy holds the whole of an input that is
-often a log, and removed when the run ends \(em including when the run is
-interrupted. The name carries the process id and 64 bits nobody can
-predict, so another account cannot create it ahead of the run, and a stale
-copy left behind by a killed run cannot lock the mode out.
+often a log, and its name removed at once: the run reads and writes the
+copy through the handle it holds, so nothing is left in the directory
+however the run ends, SIGKILL included. On Windows the file is deleted
+when that handle closes. The name carries the process id and 64 bits nobody
+can predict, so another account cannot create it ahead of the run.
 .TP
 .B \-\-fill\-log
 The destination this option names is the other file csvdt creates, and the

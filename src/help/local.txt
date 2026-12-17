@@ -8,12 +8,13 @@ same TZ gives the same answer wherever it runs, whatever data
 that host happens to carry.
 
 Run --version to see which release is built in. The zone itself
-still comes from the environment, though, so this is the one
-conversion here whose output is not settled by the input
-alone -- and it replaces the offset the record carried rather
-than working from it. Where a result has to be reproducible from
-the file by itself, use -u/--utc or -o/--offset, which involve
-no zone rules and cannot be affected by either.
+still comes from the environment, though, so this conversion's
+output is not settled by the input alone, as -t/--twelve-hour's
+with local is not either -- and it replaces the offset the
+record carried rather than working from it. Where a result has
+to be reproducible from the file by itself, use -u/--utc or
+-o/--offset, which involve no zone rules and cannot be affected
+by either.
 
 KNOWN LIMITS, at the end of this help, sets out what -l depends
 on. A TZ naming a zone this binary does not know is refused

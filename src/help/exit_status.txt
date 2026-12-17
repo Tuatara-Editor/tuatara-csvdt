@@ -53,8 +53,9 @@ apart from one that worked by the status alone.
 
       TZ is in that list because it is refused the same way the
       rest are -- before the input is opened, so nothing has
-      been read and nothing written. -l/--local is the only
-      action it reaches.
+      been read and nothing written. -l/--local and
+      -t/--twelve-hour with local are the only actions it
+      reaches.
 
 2 and 100 say the same thing to a caller -- the run was asked
 for wrongly and no input was touched -- and which of the two
@@ -76,5 +77,5 @@ report what a long one does not.
 
 A run ended by a signal is reported the way a shell reports any
 other: 128 plus the signal's number, so 130 for Ctrl-C.
-See --flexible on what that leaves behind, which is nothing
-except after a SIGKILL.
+See --flexible on what that leaves behind, which is nothing,
+SIGKILL included.

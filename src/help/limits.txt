@@ -46,12 +46,13 @@ input, and does not shift as --remove or -a/--arrange change the
 row.
 
 -l/--local DEPENDS ON MORE THAN THE INPUT
-It is the only conversion here that does. -u, -o, -d, -s and -r
-work from the offset the record already carries, so the same
-input gives the same output on any machine, from any build, for
-ever. -l answers a different question -- what did the clock read
-in some zone -- and that takes two things the record never
-carried:
+So does -t/--twelve-hour with local, which takes the same zone
+and rules. -u, -o, -d, -s and -r work from the offset the record
+already carries, and -t with an offset from the one the command
+gives, so the same input gives the same output on any machine,
+from any build, for ever. -l answers a different question --
+what did the clock read in some zone -- and that takes two
+things the record never carried:
   The zone, from TZ or, unset, the host's own configuration. The
   same input and the same binary therefore give different
   results on differently configured hosts. The rules, from the

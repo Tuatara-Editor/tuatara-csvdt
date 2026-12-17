@@ -30,8 +30,8 @@ carries, and writes a new column beside it. To UTC:
 |    id,when,<to_utc,level
 |    7,2023-11-14T22:13:20+01:00,2023-11-14T21:13:20+00:00,info
 
-To the clock of a zone, which is the one conversion that
-depends on more than the input:
+To the clock of a zone, which depends on more than the input,
+as -t with local does:
 
 |    $ TZ=Asia/Tokyo csvdt -H -p -l1 log.csv
 |    id,when,<to_local,level

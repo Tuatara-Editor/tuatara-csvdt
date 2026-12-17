@@ -30,8 +30,9 @@ impl TempSpool {
 /// a part nobody can predict, so a name is only ever taken by chance.
 pub(crate) const SPOOL_ATTEMPTS: u32 = 8;
 
-/// The name of the spool file for one attempt: the process's id, so a file
-/// left behind can be traced to the run that left it, and 64 bits drawn from
+/// The name of the spool file for one attempt, which it holds only until it
+/// is removed just after creation: the process's id, so a name in use can be
+/// traced to the run using it, and 64 bits drawn from
 /// the standard library's per-process random hash keys. Without that part the
 /// names were the id and a count, which another account on the machine could
 /// work out and create ahead of the run, all eight of them, to make
