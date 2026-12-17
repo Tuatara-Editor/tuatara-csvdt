@@ -296,6 +296,8 @@ impl<R: std::io::Read> std::io::Read for CountLines<R> {
         }
         // The CSV reader passes over a byte-order mark at the very start, so
         // whether the first line is skipped is a question about the byte after it.
+        // That byte is in this first read whenever there is one: reject_utf16
+        // passes nothing on until it holds eight bytes or the whole input.
         if lines.offset == 0 && bytes.starts_with(BYTE_ORDER_MARK) {
             let after = bytes.get(BYTE_ORDER_MARK.len()).copied().unwrap_or(b'\n');
             lines.starts[0].first = after;
