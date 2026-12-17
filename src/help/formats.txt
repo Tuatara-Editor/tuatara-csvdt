@@ -74,7 +74,8 @@ LIMITS covers it.
 
 A year-first date and 12-hour time (read by -t/--twelve-hour,
 which converts FROM this format TO RFC3339): the date as year,
-month and day separated by '/', '-' or '.', a space, then the
+month and day separated by '/', '-' or '.' (the same one both
+times), a space, then the
 time with AM or PM, e.g.
 
 |    2026/01/10 1:30 AM
