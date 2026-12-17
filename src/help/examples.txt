@@ -8,12 +8,20 @@ counting commas by eye is how the wrong column gets converted:
 |    id  when                       level
 |    7   2023-11-14T22:13:20+01:00  info
 
-Epoch seconds are read by -r/--rfc3339, which is the conversion
-for a timestamp that carries no offset of its own:
+Two conversions read a value that carries no offset of its own.
+Epoch seconds are read by -r/--rfc3339:
 
 |    $ csvdt -H -p -r1 epoch.csv
 |    id,when,<to_rfc3339,level
 |    7,1700000000,2023-11-14T22:13:20+00:00,info
+
+A year-first date and a time on the 12-hour clock are read by
+-t/--twelve-hour, which is told the offset the clock was on, or
+local for the zone -l/--local uses:
+
+|    $ csvdt -H -p -t1,+01:00 clock.csv
+|    id,when,<from_twelve_hour,level
+|    7,2023/11/14 10:13 PM,2023-11-14T22:13:00+01:00,info
 
 Everything else works from the offset the record already
 carries, and writes a new column beside it. To UTC:

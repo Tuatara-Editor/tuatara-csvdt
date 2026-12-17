@@ -72,6 +72,18 @@ An offset that is not a whole number of minutes cannot be
 written either; only -l/--local can produce one, and KNOWN
 LIMITS covers it.
 
+A year-first date and 12-hour time (read by -t/--twelve-hour,
+which converts FROM this format TO RFC3339): the date as year,
+month and day separated by '/', '-' or '.', a space, then the
+time with AM or PM, e.g.
+
+|    2026/01/10 1:30 AM
+|    2026-01-10 01:30:15.5 p.m.
+
+The value carries no offset, so -t is told one, or local; its
+own help gives every spelling read. A reading of 12 AM is
+midnight, written 00 on the 24-hour clock, and 12 PM is noon.
+
 Unix epoch (read by -r/--rfc3339, which converts FROM this
 format TO RFC3339): the number of whole seconds since
 1970-01-01T00:00:00Z, e.g. 1700000000. Negative values (before

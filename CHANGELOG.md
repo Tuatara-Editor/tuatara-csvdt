@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `-t/--twelve-hour COLUMN,OFFSET` converts a year-first date and
+  12-hour time, such as `2026/01/10 1:30 AM` or `2026-01-10 01:20 p.m.`,
+  to RFC3339 on the offset given, or on the zone `-l` uses with `local`.
+  A day-first or month-first date, an hour outside 1 to 12, and a reading
+  the zone skips or repeats are `parse_err`.
 - A comment or blank line straight after a byte-order mark is skipped as
   line 1, so `--lines`, the fill log and messages give the next record
   line 2.

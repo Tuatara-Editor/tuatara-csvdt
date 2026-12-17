@@ -89,6 +89,44 @@ def generate(rng):
             f"{rng.randint(0, 59):02d}{fraction}{rng.choice(OFFSETS)}")
 
 
+# Ways of writing AM and PM that -t/--twelve-hour's help says it reads, and
+# what may stand between the time and them.
+MERIDIEMS = ["{}M", "{}m", "{}.M.", "{}.m.", "{}.M", "{}.m"]
+BEFORE_MERIDIEM = [" ", " ", "", "\u00a0", "\u202f"]
+
+
+def generate_twelve_hour(rng):
+    """A year-first 12-hour value in one of the spellings the help names,
+    beside the same reading written as strptime's %I and %p expect, which is
+    the reference: Python's own reading of the 12-hour clock, not this
+    file's."""
+    year = rng.choice([rng.randint(1, 9999), rng.randint(1970, 2035), 1, 9999])
+    month = rng.randint(1, 12)
+    day = rng.randint(1, calendar.monthrange(year, month)[1])
+    hour, minute, second = rng.randint(1, 12), rng.randint(0, 59), rng.randint(0, 59)
+    half = rng.choice("AP")
+    fraction = rng.choice(["", "", ".5", ".123", ".999999"])
+    with_seconds = fraction or rng.random() < 0.5
+    sep = rng.choice("/-.")
+    text = (f"{year:04d}{sep}{rng.choice([f'{month:02d}', str(month)])}{sep}"
+            f"{rng.choice([f'{day:02d}', str(day)])}{' ' * rng.randint(1, 3)}"
+            f"{rng.choice([f'{hour:02d}', str(hour)])}:{minute:02d}"
+            + (f":{second:02d}{fraction}" if with_seconds else "")
+            + rng.choice(BEFORE_MERIDIEM)
+            + rng.choice(MERIDIEMS).format(rng.choice([half, half.lower()])))
+    canonical = (f"{year:04d}-{month:02d}-{day:02d} {hour:02d}:{minute:02d}:"
+                 f"{second if with_seconds else 0:02d}{fraction or '.0'} {half}M")
+    return text, datetime.strptime(canonical, "%Y-%m-%d %I:%M:%S.%f %p")
+
+
+# Values -t/--twelve-hour's help says are parse_err, one per rule.
+TWELVE_HOUR_REFUSED = [
+    "01/10/2026 1:30 AM", "10/01/2026 1:30 PM", "2026/01/10 0:30 AM",
+    "2026/01/10 13:30 PM", "2026/01/10 1:30", "2026/01/10 13:30:00",
+    "2026-01-10T01:30:00+01:00", "2026/02/29 1:30 AM",
+]
+
+
 def main():
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 0
     count = int(sys.argv[2]) if len(sys.argv) > 2 else 300
@@ -148,6 +186,29 @@ def main():
             note("-r", str(epoch), "parse_err", "inside the documented range")
         elif reference(row[2]) != want:
             note("-r", str(epoch), row[2], f"!= {want}")
+
+    # -t: a 12-hour reading placed on a fixed offset is that reading on
+    # that offset, as Python's strptime reads it.
+    pairs = [generate_twelve_hour(rng) for _ in range(count)]
+    texts = [text for text, _ in pairs] + TWELVE_HOUR_REFUSED
+    for offset in ["Z", "+05:30", "-0600", "+14:00", "-12:00"]:
+        sign = -1 if offset.startswith("-") else 1
+        digits = offset.lstrip("+-").replace(":", "")
+        zone = timezone(sign * timedelta(hours=int(digits[:2] or 0),
+                                         minutes=int(digits[2:] or 0))
+                        if offset != "Z" else timedelta(0))
+        rows = column([f"-t1,{offset}"], texts)
+        for (text, clock), row in zip(pairs, rows):
+            want = clock.replace(tzinfo=zone)
+            if row[2] == "parse_err":
+                note(f"-t{offset}", text, "parse_err", "Python reads it")
+            elif (got := reference(row[2])) is None:
+                note(f"-t{offset}", text, row[2], "output unreadable")
+            elif got != want or got.utcoffset() != want.utcoffset():
+                note(f"-t{offset}", text, row[2], f"!= {want.isoformat()}")
+        for text, row in zip(TWELVE_HOUR_REFUSED, rows[len(pairs):]):
+            if row[2] != "parse_err":
+                note(f"-t{offset}", text, row[2], "the help says parse_err")
 
     print(f"timestamp instants: seed {seed}, {count} values, {compared} rows "
           f"read back, {len(bad)} divergences")

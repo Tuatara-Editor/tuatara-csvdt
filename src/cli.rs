@@ -8,6 +8,7 @@ use clap::crate_version;
 use crate::man::without_marks;
 use crate::man;
 use crate::zone::*;
+use crate::timestamp::TakenOn;
 use crate::{fatal, answer, answered, say_as_clap_would, without_trailing_padding};
 
 /// What --flexible does about records narrower than the rest.
@@ -71,6 +72,9 @@ pub(crate) enum Action {
     ToLocal(TimeZone),
     /// -o/--offset, to the offset given.
     ToOffset(Offset),
+    /// -t/--twelve-hour: a year-first date and 12-hour time to RFC3339, read
+    /// as taken on the clock given.
+    FromTwelveHour(TakenOn),
     /// -d/--duration: from the previous row's timestamp, or, with a second
     /// column, between the two columns of the same row.
     Duration {
@@ -333,7 +337,8 @@ pub(crate) const MIN_TARGET_OFFSET_SECONDS: i32 = -12 * 3600;
 /// The highest of that range.
 pub(crate) const MAX_TARGET_OFFSET_SECONDS: i32 = 14 * 3600;
 
-/// Parses a standalone UTC offset for -o/--offset: Z in either case, or a
+/// Parses a standalone UTC offset for OPTION, -o/--offset or -t/--twelve-hour:
+/// Z in either case, or a
 /// sign, two digits of hours and two of minutes with or without a colon
 /// between them ("+02:00", "-0600"), which is the offset a timestamp carries,
 /// with the "+HHMM" leniency the reader allows. Nothing else is taken, not
@@ -348,11 +353,14 @@ pub(crate) const MAX_TARGET_OFFSET_SECONDS: i32 = 14 * 3600;
 /// this tool otherwise goes out of its way not to make. Only the target
 /// that was asked for is checked; offsets found in the data are left alone, since
 /// those are the input's business rather than a mistake in the command.
-pub(crate) fn parse_offset(value: &str) -> Result<Offset, Box<dyn Error>> {
+///
+/// ALSO names anything else OPTION takes in place of an offset, for the
+/// message a malformed value gets; it is empty when there is nothing else.
+pub(crate) fn parse_offset(option: &str, value: &str, also: &str) -> Result<Offset, Box<dyn Error>> {
     let malformed = || -> Box<dyn Error> {
         Box::new(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            "'--offset' expects a UTC offset like +02:00, -0600, or Z"))
+            format!("'{option}' expects a UTC offset like +02:00, -0600, or Z{also}")))
     };
 
     let seconds = match value {
@@ -385,11 +393,22 @@ pub(crate) fn parse_offset(value: &str) -> Result<Offset, Box<dyn Error>> {
     if !(MIN_TARGET_OFFSET_SECONDS..=MAX_TARGET_OFFSET_SECONDS).contains(&seconds) {
         return Err(Box::new(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            format!("'--offset' target {} is not a real UTC offset; \
+            format!("'{option}' target {} is not a real UTC offset; \
                      they run from -12:00 to +14:00", shown(value)))));
     }
 
     Offset::from_seconds(seconds).map_err(|_| malformed())
+}
+
+/// Reads the clock -t/--twelve-hour is told its readings were taken on: the
+/// word local, in any case, for the zone -l/--local would use, resolved
+/// once here rather than per row, or else a UTC offset as -o/--offset takes
+/// one.
+pub(crate) fn parse_clock(value: &str) -> Result<TakenOn, Box<dyn Error>> {
+    match value.eq_ignore_ascii_case("local") {
+        true => Ok(TakenOn::Zone(local_timezone()?)),
+        false => Ok(TakenOn::Offset(parse_offset("--twelve-hour", value, ", or the word local")?)),
+    }
 }
 
 /// Reads the position word from -i's second value, which may be abbreviated.
@@ -613,6 +632,8 @@ const DURATION: &str = include_str!("./help/duration.txt");
 const ROUND_SECONDS: &str = include_str!("./help/round_seconds.txt");
 /// The help for --offset.
 const OFFSET: &str = include_str!("./help/offset.txt");
+/// The help for -t/--twelve-hour.
+const TWELVE_HOUR: &str = include_str!("./help/twelve_hour.txt");
 /// The help for --remove.
 const REMOVE: &str = include_str!("./help/remove.txt");
 /// The help for --arrange.
@@ -854,6 +875,15 @@ fn conversion_args() -> Vec<clap::Arg> {
             .long("offset")
             .num_args(1)
             .required(false),
+        clap::Arg::new("action_twelve_hour")
+            .action(clap::ArgAction::Set)
+            .value_name("column,offset")
+            .help(help_summary(TWELVE_HOUR))
+            .long_help(TWELVE_HOUR)
+            .short('t')
+            .long("twelve-hour")
+            .num_args(1)
+            .required(false),
         clap::Arg::new("action_split")
             .action(clap::ArgAction::Set)
             .value_name("num")
@@ -919,6 +949,7 @@ fn action_groups() -> Vec<clap::ArgGroup> {
                 "action_to_local",
                 "action_duration",
                 "action_offset",
+                "action_twelve_hour",
                 "action_remove",
                 "action_arrange",
             ])
@@ -932,6 +963,7 @@ fn action_groups() -> Vec<clap::ArgGroup> {
                 "action_to_local",
                 "action_duration",
                 "action_offset",
+                "action_twelve_hour",
             ])
             .multiple(true),
     ]
@@ -1036,12 +1068,13 @@ fn question_args() -> Vec<clap::Arg> {
             // no CSV here for them to act on.
             // The actions are named one by one rather than as their
             // group, so clap names the one given in its message rather
-            // than listing all eight.
+            // than listing all nine.
             .conflicts_with_all([
                 "action_to_rfc3339",
                 "action_to_utc",
                 "action_to_local",
                 "action_offset",
+                "action_twelve_hour",
                 "action_split",
                 "action_duration",
                 "action_remove",
@@ -1317,7 +1350,17 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
                 "'--offset' expects <column>,<offset>, e.g. -o1,-06:00"))
         })?;
         args.selected_column = parse_column("--offset", column_word)?;
-        args.action = Action::ToOffset(parse_offset(offset_word)?);
+        args.action = Action::ToOffset(parse_offset("--offset", offset_word, "")?);
+    }
+
+    if let Some(value) = matches.get_one::<String>("action_twelve_hour") {
+        let (column_word, clock_word) = value.split_once(',').ok_or_else(|| {
+            Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "'--twelve-hour' expects <column>,<offset> or <column>,local, e.g. -t1,+01:00"))
+        })?;
+        args.selected_column = parse_column("--twelve-hour", column_word)?;
+        args.action = Action::FromTwelveHour(parse_clock(clock_word)?);
     }
 
     if let Some(value) = matches.get_one::<String>("position") {

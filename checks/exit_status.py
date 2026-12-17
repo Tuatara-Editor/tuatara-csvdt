@@ -38,6 +38,11 @@ GOOD = ["2024-06-15T14:00:00Z", "2024-06-15T14:00:00+02:00",
         "1999-01-01T00:00:00-05:00", "2016-12-31T23:59:60Z"]
 BAD = ["nope", "", "2024-13-45T99:99:99Z", "not a time", "12345x",
        "0000-01-01T00:00:00Z", "2024-06-15"]
+# Year-first 12-hour readings for -t, which reads another format again.
+GOOD_TWELVE = ["2024/06/15 2:00 PM", "1999-01-01 12:00:00 a.m.",
+               "2016/12/31 11:59:60 PM"]
+BAD_TWELVE = ["nope", "", "2024-06-15T14:00:00Z", "06/15/2024 2:00 PM",
+              "2024/06/15 14:00 PM", "2024/06/15 2:00"]
 # Epoch seconds for -r, which reads a different format entirely.
 GOOD_EPOCH = ["0", "1700000000", "-62135596800"]
 BAD_EPOCH = ["nope", "", "1.5", "99999999999999999999"]
@@ -48,6 +53,8 @@ ACTIONS = [
     (["-o1,+05:30"], GOOD, BAD),
     (["-s1"], GOOD, BAD),
     (["-r1"], GOOD_EPOCH, BAD_EPOCH),
+    (["-t1,Z"], GOOD_TWELVE, BAD_TWELVE),
+    (["-t1,local"], GOOD_TWELVE, BAD_TWELVE),
 ]
 
 
@@ -128,6 +135,9 @@ def main():
     # read and nothing written; each of those is found by reading.
     BEFORE_READING = [
         (["-o0,+99:00"], None),
+        (["-t0,+99:00"], None),
+        (["-t0,later"], None),
+        (["-t0,local"], {"TZ": "No/Such_Zone"}),
         (["--read-delimiter", ",,"], None),
         (["-a", "1,1"], None),
         (["--remove", "0,0"], None),

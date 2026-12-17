@@ -5758,10 +5758,10 @@ fn every_option_is_either_welcome_with_peek_or_refused_by_it() {
     ];
     /// A value that any of them will accept, so a refusal is the conflict with
     /// --peek rather than a value the option would have rejected anyway.
-    const VALUES: [(&str, &str); 17] = [
+    const VALUES: [(&str, &str); 18] = [
         ("--flexible", "widest"), ("--insert", "0,replace"),
         ("--rfc3339", "0"), ("--utc", "0"), ("--local", "0"),
-        ("--offset", "0,+02:00"), ("--split", "0"), ("--duration", "0,1"),
+        ("--offset", "0,+02:00"), ("--twelve-hour", "0,Z"), ("--split", "0"), ("--duration", "0,1"),
         ("--remove", "0"), ("--arrange", "1,0"), ("--trim", "all"),
         ("--read-delimiter", ";"), ("--comment", "#"),
         ("--print-delimiter", ";"), ("--quote", "always"),
@@ -5848,7 +5848,7 @@ fn every_option_is_either_welcome_with_peek_or_refused_by_it() {
 
     assert_eq!(welcome, WELCOME.len(), "not every welcome option was reached");
     assert_eq!(
-        refused, 15,
+        refused, 16,
         "--peek's conflict list has changed; peek.txt names the options it \
          refuses and needs to say the same",
     );
@@ -9835,4 +9835,111 @@ fn lines_is_in_the_option_list() {
         .assert()
         .success()
         .stdout(predicate::str::contains("\t--lines\trequired\teither\tranges\n"));
+}
+
+// ---- -t/--twelve-hour -------------------------------------------------------
+
+#[test]
+fn twelve_hour_converts_to_rfc3339_on_the_offset_given() {
+    csvdt()
+        .args(["-H", "-p", "-t", "1,+01:00"])
+        .write_stdin(
+            "id,when\n\
+             1,2026/01/10 1:30 AM\n\
+             2,2026-01-10 01:20 P.M.\n\
+             3,2026.1.10 12:00 am\n",
+        )
+        .assert()
+        .success()
+        .stdout(
+            "id,when,<from_twelve_hour\n\
+             1,2026/01/10 1:30 AM,2026-01-10T01:30:00+01:00\n\
+             2,2026-01-10 01:20 P.M.,2026-01-10T13:20:00+01:00\n\
+             3,2026.1.10 12:00 am,2026-01-10T00:00:00+01:00\n",
+        );
+}
+
+#[test]
+fn twelve_hour_marks_a_date_that_is_not_year_first() {
+    csvdt()
+        .args(["-H", "-p", "-t1,Z", "-i", "1,replace"])
+        .write_stdin("id,when\n1,01/10/2026 1:30 AM\n2,2026/01/10 1:30 AM\n")
+        .assert()
+        .success()
+        .stdout("id,from_twelve_hour\n1,parse_err\n2,2026-01-10T01:30:00+00:00\n");
+}
+
+/// Europe/London skips 01:00 to 02:00 on 2026-03-29 and repeats it on
+/// 2026-10-25, so 1:30 AM names no moment on the first and two on the second.
+#[test]
+fn twelve_hour_local_marks_a_reading_the_zone_does_not_settle() {
+    csvdt()
+        .args(["-t0,local", "-i", "0,replace"])
+        .env("TZ", "Europe/London")
+        .write_stdin(
+            "2026-03-29 1:30 AM\n\
+             2026-10-25 1:30 AM\n\
+             2026-07-01 1:30 PM\n",
+        )
+        .assert()
+        .success()
+        .stdout("parse_err\nparse_err\n2026-07-01T13:30:00+01:00\n");
+}
+
+/// Africa/Monrovia kept -00:44:30 until 1972, which RFC3339 cannot write.
+#[test]
+fn twelve_hour_local_marks_a_zone_offset_that_is_not_whole_minutes() {
+    csvdt()
+        .args(["-t0,LOCAL", "-i", "0,replace"])
+        .env("TZ", "Africa/Monrovia")
+        .write_stdin("1971/06/01 12:00 PM\n1990/06/01 12:00 PM\n")
+        .assert()
+        .success()
+        .stdout("parse_err\n1990-06-01T12:00:00+00:00\n");
+}
+
+#[test]
+fn twelve_hour_refuses_an_offset_no_place_uses() {
+    csvdt()
+        .args(["-t", "0,+15:00"])
+        .write_stdin("2026/01/10 1:30 AM\n")
+        .assert()
+        .failure()
+        .code(100)
+        .stderr(predicate::str::contains("'--twelve-hour' target +15:00 is not a real UTC offset"));
+}
+
+/// The message names the word as well as the offsets, since a misspelt
+/// local is the likely mistake.
+#[test]
+fn twelve_hour_refuses_a_clock_it_does_not_know() {
+    csvdt()
+        .args(["-t", "0,loca"])
+        .write_stdin("2026/01/10 1:30 AM\n")
+        .assert()
+        .failure()
+        .code(100)
+        .stderr(predicate::str::contains("+02:00, -0600, or Z, or the word local"));
+}
+
+#[test]
+fn twelve_hour_rejects_a_value_missing_the_comma() {
+    csvdt()
+        .args(["-t", "0"])
+        .write_stdin("2026/01/10 1:30 AM\n")
+        .assert()
+        .failure()
+        .code(100)
+        .stderr(predicate::str::contains("<column>,<offset> or <column>,local"));
+}
+
+#[test]
+fn twelve_hour_is_one_action_among_the_others() {
+    csvdt()
+        .args(["-t0,Z", "-o0,Z"])
+        .write_stdin("2026/01/10 1:30 AM\n")
+        .assert()
+        .failure()
+        .code(2)
+        .stderr(predicate::str::contains("cannot be used with"));
 }

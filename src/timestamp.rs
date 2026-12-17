@@ -1,7 +1,8 @@
-//! Reading and writing RFC3339 timestamps and ISO 8601 durations.
+//! Reading and writing RFC3339 timestamps and ISO 8601 durations, and
+//! reading the 12-hour date-times that -t/--twelve-hour converts.
 
 use jiff::civil::{Date, DateTime};
-use jiff::tz::{Offset, TimeZone};
+use jiff::tz::{AmbiguousOffset, Offset, TimeZone};
 use jiff::{SignedDuration, Timestamp};
 
 /// The marker every conversion writes in place of a result it could not
@@ -392,6 +393,129 @@ pub(crate) fn parse_rfc3339(value: &str) -> Option<Stamp> {
         nanos,
     ).ok()?;
     Some(Stamp::new(clock, Offset::from_seconds(offset).ok()?, leap))
+}
+
+/// The clock a date and time without an offset of its own was read from,
+/// which -t/--twelve-hour is told on the command line.
+#[derive(Debug, Clone)]
+pub(crate) enum TakenOn {
+    /// A fixed offset from UTC, the same for every row.
+    Offset(Offset),
+    /// A zone, whose rules give the offset for each reading.
+    Zone(TimeZone),
+}
+
+impl TakenOn {
+    /// The moment CLOCK names on this clock, a leap second when LEAP is set
+    /// (CLOCK then holds it as its :59), or None where there is no one such
+    /// moment.
+    ///
+    /// In a zone, a reading inside a gap, the hour skipped when clocks go
+    /// forward, names no moment, and one inside a fold, the hour repeated
+    /// when they go back, names two. Picking one would write a timestamp
+    /// that is an hour out half the time with nothing to show which, so
+    /// both are refused. A leap second is held to the same test as in
+    /// RFC3339 input: the last second of a UTC month, or nothing.
+    pub(crate) fn stamp(&self, clock: DateTime, leap: bool) -> Option<Stamp> {
+        let offset = match self {
+            TakenOn::Offset(offset) => *offset,
+            TakenOn::Zone(zone) => match zone.to_ambiguous_timestamp(clock).offset() {
+                AmbiguousOffset::Unambiguous { offset } => offset,
+                AmbiguousOffset::Gap { .. } | AmbiguousOffset::Fold { .. } => return None,
+            },
+        };
+        let stamp = Stamp::new(clock, offset, leap);
+        (!leap || leap_second_is_possible(stamp)).then_some(stamp)
+    }
+}
+
+/// Reads VALUE as a year-first date and a time on the 12-hour clock, such as
+/// 2026/01/10 1:30 AM, and returns the clock reading on the 24-hour clock
+/// with whether its seconds field said 60, or None.
+///
+/// What is read, after surrounding whitespace: four digits of year, a
+/// separator ('/', '-' or '.'), one or two digits of month, the same
+/// separator again, one or two digits of day; one or more spaces; the hour,
+/// 1 to 12 in one or two digits, ':' and two digits of minute, optionally
+/// ':' and two of second, and after those a '.' and one to nine digits of
+/// fraction. Then AM or PM, in either case and with or without a full stop
+/// after each letter (am, A.M., p.m), straight after the time or after one
+/// space. That space may be a no-break space (U+00A0) or a narrow no-break
+/// space (U+202F), which current date formatting libraries put before AM
+/// and PM in English.
+///
+/// Only year-first dates are read. 01/02/2026 is 1 February in some
+/// countries and 2 January in others, and nothing in a file says which.
+/// An hour of 0 or of 13 and over is refused rather than read as a 24-hour
+/// one: it means the column is not what the command says, and a value that
+/// disagrees with its own AM or PM is the one to mark.
+pub(crate) fn parse_twelve_hour(value: &str) -> Option<(DateTime, bool)> {
+    let mut text = value.trim();
+    let year = take_digits(&mut text, 4, 4)?;
+    let separator = text.chars().next().filter(|c| matches!(c, '/' | '-' | '.'))?;
+    text = &text[1..];
+    let month = take_digits(&mut text, 1, 2)?;
+    text = text.strip_prefix(separator)?;
+    let day = take_digits(&mut text, 1, 2)?;
+    let time = text.trim_start_matches(' ');
+    if time.len() == text.len() {
+        return None;
+    }
+    text = time;
+    let hour = take_digits(&mut text, 1, 2)?;
+    text = text.strip_prefix(':')?;
+    let minute = take_digits(&mut text, 2, 2)?;
+    let (mut second, mut nanos) = (0, 0);
+    if let Some(rest) = text.strip_prefix(':') {
+        text = rest;
+        second = take_digits(&mut text, 2, 2)?;
+        if let Some(rest) = text.strip_prefix('.') {
+            text = rest;
+            let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+            if !(1..=9).contains(&digits) {
+                return None;
+            }
+            nanos = take_digits(&mut text, digits, digits)? * 10_i32.pow(9 - digits as u32);
+        }
+    }
+    text = text.strip_prefix([' ', '\u{a0}', '\u{202f}']).unwrap_or(text);
+    let afternoon = match text.bytes().next()?.to_ascii_lowercase() {
+        b'a' => false,
+        b'p' => true,
+        _ => return None,
+    };
+    text = &text[1..];
+    text = text.strip_prefix('.').unwrap_or(text);
+    text = text.strip_prefix(['m', 'M'])?;
+    text = text.strip_prefix('.').unwrap_or(text);
+    if !text.is_empty() || !(1..=12).contains(&hour) || year == 0 || minute > 59 || second > 60 {
+        return None;
+    }
+    let leap = second == 60;
+    let clock = DateTime::new(
+        i16::try_from(year).ok()?,
+        i8::try_from(month).ok()?,
+        i8::try_from(day).ok()?,
+        i8::try_from(hour % 12 + if afternoon { 12 } else { 0 }).ok()?,
+        i8::try_from(minute).ok()?,
+        i8::try_from(if leap { 59 } else { second }).ok()?,
+        nanos,
+    ).ok()?;
+    Some((clock, leap))
+}
+
+/// Takes the ASCII digits at the start of TEXT, moving TEXT past them, and
+/// returns their value, or None if there are fewer than LEAST or more than
+/// MOST of them. All of them are counted, so a fifth digit after four makes
+/// a four-digit field None rather than being left for the next one.
+fn take_digits(text: &mut &str, least: usize, most: usize) -> Option<i32> {
+    let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+    if !(least..=most).contains(&digits) {
+        return None;
+    }
+    let value = text[..digits].bytes().fold(0, |total, byte| total * 10 + i32::from(byte - b'0'));
+    *text = &text[digits..];
+    Some(value)
 }
 
 /// Whether a value wearing :60 is somewhere a leap second can be.

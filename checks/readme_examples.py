@@ -176,6 +176,7 @@ def transcripts(temporary):
 HELP_EXAMPLE_FILES = {
     "log.csv": "id,when,level\n7,2023-11-14T22:13:20+01:00,info\n",
     "epoch.csv": "id,when,level\n7,1700000000,info\n",
+    "clock.csv": "id,when,level\n7,2023/11/14 10:13 PM,info\n",
     "shift.csv": "id,start,end\n"
                  "7,2026-01-01T09:00:00Z,2026-01-01T17:30:00Z\n",
     # Ragged on purpose, and in both directions: a row carrying a field the

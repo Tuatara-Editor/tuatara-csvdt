@@ -1,4 +1,5 @@
-"""What -l/--local produces, which nothing else here asks about.
+"""What -l/--local produces, and -t/--twelve-hour with local, which nothing
+else here asks about.
 
 Every other conversion is held against Python: -r, -u, -o and -s in
 timestamps.py, -d in durations.py. -l appeared only in exit_status.py, which
@@ -61,6 +62,13 @@ Reported rather than held:
   the same offset at that one instant, the answer fits either story, whatever
   the two releases say elsewhere.  So it is printed, and a run
   that stops saying "the binary's" is the thing to look at.
+
+-t/--twelve-hour with local asks the same rules the other way round, from a
+wall-clock reading to its offset, inside the window. Python's zoneinfo gives
+a reading two offsets, one per fold, and they differ exactly where the
+reading is skipped or repeated, which is where the help says parse_err; a
+settled reading must come back on the offset Python gives it. A difference
+in offset is excused between releases as above.
 
 The zones are the ones both sides know, since csvdt refuses a zone its own
 data lacks and Python cannot referee one it lacks either.
@@ -139,11 +147,11 @@ def zones_both_sides_know():
     return known
 
 
-def run(rows, zone):
-    """Convert column 0 in ZONE, and give back what came out of it."""
+def run(rows, zone, action="-l0"):
+    """Convert column 0 in ZONE with ACTION, and give back what came out of it."""
     body = "when\n" + "".join(row + "\n" for row in rows)
     environment = dict(os.environ, TZ=zone)
-    done = harness.run(["-H", "-p", "-l0"], body, env=environment, timeout=120)
+    done = harness.run(["-H", "-p", action], body, env=environment, timeout=120)
     # Exit 1 where nothing converted is a documented answer, not a failure to
     # read: a row whose zone has a sub-minute offset is written parse_err, and
     # a file of nothing else converted nothing. The output is still the
@@ -184,6 +192,23 @@ def transitions(zone, rng, how_many):
                                rng.randint(0, 23), rng.randint(0, 59),
                                tzinfo=timezone.utc))
     return picked[:how_many]
+
+
+def twelve_hour(reading):
+    """READING, a naive datetime, as -t/--twelve-hour reads it."""
+    hour = reading.hour % 12 or 12
+    half = "AM" if reading.hour < 12 else "PM"
+    return (f"{reading.year:04d}/{reading.month:02d}/{reading.day:02d} "
+            f"{hour}:{reading.minute:02d}:{reading.second:02d} {half}")
+
+
+def settled_offset(reading, here):
+    """The offset ZONE's rules give a wall-clock READING, or None where they
+    give none or two: in a gap both of Python's folds name an offset, and they
+    differ, as they do in a fold, which is the test PEP 495 offers."""
+    first = reading.replace(tzinfo=here, fold=0).utcoffset()
+    second = reading.replace(tzinfo=here, fold=1).utcoffset()
+    return first if first == second else None
 
 
 def old_instants(rng, how_many):
@@ -268,7 +293,7 @@ def main():
     host_release, bundled_release = host_tzdata_release(), bundled_tzdata_release()
     excused = releases_differ(host_release, bundled_release)
     bad, releases = [], []
-    compared = moved = old = refused = 0
+    compared = moved = old = refused = read_back = unsettled = 0
 
     for zone in zones:
         here = ZoneInfo(zone)
@@ -329,12 +354,53 @@ def main():
                 continue
             compared += 1
 
+        # -t with local: the same zone, asked the other way round, from a
+        # wall-clock reading to the offset it was on. The readings walk the
+        # clock back in half hours from each instant picked, which crosses
+        # each change: the pick after it is no more than 13 hours on, so some
+        # land inside the hour skipped or repeated.
+        readings = []
+        for when in modern:
+            clock = when.astimezone(here).replace(tzinfo=None)
+            readings += [clock - timedelta(minutes=30 * k) for k in range(27)]
+        readings = [r for r in readings if r.year >= FIRST_COMPARABLE_YEAR]
+        produced = run([twelve_hour(r) for r in readings], zone, "-t0,local")
+        if produced is None:
+            bad.append((zone, "-", "the -t run failed", ""))
+            continue
+        for reading, wrote in zip(readings, produced):
+            want = settled_offset(reading, here)
+            shown = f"-t {twelve_hour(reading)}"
+            if want is None or want.total_seconds() % 60:
+                if wrote != "parse_err":
+                    found = (zone, shown, wrote, "Python's rules settle no "
+                             "one whole-minute offset for this reading")
+                    (releases if excused else bad).append(found)
+                else:
+                    unsettled += 1
+                continue
+            if wrote == "parse_err":
+                found = (zone, shown, wrote, f"Python's rules say {want}")
+                (releases if excused else bad).append(found)
+                continue
+            back = datetime.fromisoformat(wrote)
+            if back.replace(tzinfo=None) != reading:
+                bad.append((zone, shown, wrote, "the clock reading moved"))
+            elif back.utcoffset() != want:
+                found = (zone, shown, wrote, f"offset {back.utcoffset()} "
+                         f"where this host's tzdata says {want}")
+                (releases if excused else bad).append(found)
+            else:
+                read_back += 1
+
     source = which_database(bad)
 
     print(f"local: seed {seed}, {len(zones)} zones, {moved} instants preserved "
           f"({old} of them before {FIRST_COMPARABLE_YEAR}), {compared} clock "
           f"readings against Python, {refused} refused for a sub-minute "
-          f"offset, {len(bad)} divergences; rules read from {source}")
+          f"offset, {read_back} 12-hour readings placed as Python places "
+          f"them and {unsettled} refused in a gap or fold, {len(bad)} "
+          f"divergences; rules read from {source}")
     if releases:
         print(f"local: {len(releases)} offsets differ because the releases do, "
               f"not because of csvdt: this host has tzdata {host_release}, "

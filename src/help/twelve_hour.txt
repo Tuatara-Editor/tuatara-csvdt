@@ -1,0 +1,29 @@
+Converts a year-first date and 12-hour time in the given column
+[0...] to RFC3339, read as taken on the clock you name after a
+comma: a UTC offset (e.g. -t1,+01:00, -t1,-0500, -t1,Z), or the
+word local for the zone -l/--local uses (-t1,local). So
+2026/01/10 1:30 PM with +01:00 is written
+2026-01-10T13:30:00+01:00.
+
+The date is the year, month and day, separated by '/', '-' or
+'.', with the month and day in one digit or two: 2026/1/10,
+2026-01-10 and 2026.01.10 all read. A date with the day or month
+first is parse_err: 01/02/2026 is 1 February in some countries
+and 2 January in others, and nothing in a file says which.
+
+The time is the hour, 1 to 12, then minutes, and optionally
+seconds and a fraction of a second: 1:30, 01:30:15 and
+01:30:15.250 all read. AM and PM are read in either case, with
+or without a full stop after each letter (am, A.M., p.m), and
+straight after the time or after one space, including the
+no-break spaces some date libraries write there. 12 AM is
+midnight and 12 PM is noon. An hour of 0 or of 13 and over is
+parse_err, as a time with no AM or PM is: the clock it was read
+from is not the 12-hour one.
+
+The offset must be one a real place uses, -12:00 through +14:00,
+as for -o/--offset. With local, the zone's own rules give the
+offset for each reading, and a reading those rules do not settle
+is parse_err: one in the hour skipped when clocks go forward
+names no moment, and one in the hour repeated when they go back
+names two.

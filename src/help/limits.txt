@@ -294,6 +294,16 @@ reaching back past then is affected at all, by at most 27
 seconds. A :60 that is not at a month end is refused rather than
 counted; see TIMESTAMP FORMATS.
 
+12-HOUR TIMES ARE READ YEAR-FIRST, AT ONE OFFSET OR ZONE
+-t/--twelve-hour reads only a date with the year first. A date
+with the day or the month first is parse_err, since 01/02/2026
+cannot be read as one of them without a guess. The value has no
+offset of its own, so every row is read as taken on the one
+clock the command names; a file whose rows came from several
+places needs each group converted with its own. With local, a
+reading in the hour a zone skips or repeats is parse_err rather
+than placed by a guess an hour either way.
+
 --flexible's FILLING MODES ARE THE ONLY OPTIONS THAT ADD DATA
 Everything else here converts, moves or drops what was already
 there. See --flexible's own help for what that means for

@@ -34,7 +34,7 @@ INPUTS = {
 HEADER = [[], ["-H"], ["-H", "-p"]]
 FLEXIBLE = [[], ["-f"], ["-f=fix"], ["-f=widest"]]
 TRIM = [[], ["--trim", "all"], ["--trim", "fields"], ["--trim", "headers"]]
-ACTION = [[], ["-u0"], ["-l0"], ["-o0,+05:30"], ["-s0"], ["-r1"],
+ACTION = [[], ["-u0"], ["-l0"], ["-o0,+05:30"], ["-t0,+05:30"], ["-s0"], ["-r1"],
           ["-d0"], ["-d0,0"], ["-r1", "--round-seconds"]]
 INSERT = [[], ["-i0,before"], ["-i1,after"], ["-i0,replace"],
           ["-i9,replace"], ["-i-1,replace"]]

@@ -495,8 +495,8 @@ does use it, and takes the zone from `TZ`, or the system's configured zone when
 `TZ` is unset.
 
 That makes `-l` the only conversion here whose output isn't settled by the input
-alone. The record already carries its offset (csvdt refuses a timestamp without
-one), so `-u` and `-o` are arithmetic on a fact the file contains, and give the
+alone. The record already carries its offset (csvdt refuses an RFC3339
+timestamp without one), so `-u` and `-o` are arithmetic on a fact the file contains, and give the
 same result on any machine from any build:
 
 ```bash
@@ -520,6 +520,18 @@ two different instants read the same on the clock:
 $ TZ=Europe/Stockholm csvdt -H -p -l0 -i 0,replace x.csv | tail -n +2 | sort
 2024-10-27T02:30:00+01:00,second      # sorted first, happened second
 2024-10-27T02:30:00+02:00,first
+```
+
+`-t/--twelve-hour` reads a date and 12-hour time that carry no offset at all
+(`2026/01/10 1:30 AM`), so the command supplies it: a fixed offset, which
+like `-o` involves no zone rules, or `local`, which like `-l` takes the zone
+from `TZ` and its rules from the bundled database. A reading in the hour a
+zone skips or repeats names no moment or two, and is written `parse_err`:
+
+```bash
+$ printf '2026-10-25 1:30 AM\n2026-10-25 2:30 AM\n' | TZ=Europe/London csvdt -t0,local
+2026-10-25 1:30 AM,parse_err
+2026-10-25 2:30 AM,2026-10-25T02:30:00+00:00
 ```
 
 `-u` and `-o` give one offset throughout, so their output sorts chronologically
@@ -769,6 +781,7 @@ into the binary, where the deprecated single-word names (`EET`, `WET`, `CET`,
 `MET`, `EST5EDT`) are links carrying their geographic zone's full history; an
 older release defined them as rules with no history, so name the geographic
 zone where a result has to be reproduced; `-o/--offset` accepts only offsets a real place uses;
+`-t/--twelve-hour` reads year-first dates only, and every row on the one offset or zone named;
 `-d/--duration` with one column trusts the row order; `--comment`'s character
 is a reason to quote on the way out, so the output reads back, except under
 `--quote never`, and `nonnumeric` over numeric fields, where dropped rows are

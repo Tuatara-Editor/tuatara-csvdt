@@ -827,20 +827,20 @@ fn record_to_local_accepts_offset_missing_a_colon() {
 #[test]
 fn parse_offset_accepts_colon_no_colon_and_z() {
     let texas = offset(-6 * 3600);
-    assert_eq!(parse_offset("-06:00").unwrap(), texas);
-    assert_eq!(parse_offset("-0600").unwrap(), texas);
-    assert_eq!(parse_offset("z").unwrap(), Offset::UTC);
-    assert_eq!(parse_offset("Z").unwrap(), Offset::UTC);
+    assert_eq!(parse_offset("--offset", "-06:00", "").unwrap(), texas);
+    assert_eq!(parse_offset("--offset", "-0600", "").unwrap(), texas);
+    assert_eq!(parse_offset("--offset", "z", "").unwrap(), Offset::UTC);
+    assert_eq!(parse_offset("--offset", "Z", "").unwrap(), Offset::UTC);
     assert_eq!(
-        parse_offset("+0200").unwrap(),
+        parse_offset("--offset", "+0200", "").unwrap(),
         offset(2 * 3600)
     );
 }
 
 #[test]
 fn parse_offset_rejects_garbage() {
-    assert!(parse_offset("banana").is_err());
-    assert!(parse_offset("").is_err());
+    assert!(parse_offset("--offset", "banana", "").is_err());
+    assert!(parse_offset("--offset", "", "").is_err());
 }
 
 /// An offset is taken by its shape alone. Glued onto a timestamp and read
@@ -852,10 +852,121 @@ fn parse_offset_takes_nothing_but_an_offset() {
         ".5Z", ".123+02:00", "+01:00 ", " +01:00", "+1:00", "+01:0", "+01:60", "+24:00",
         "+01::00", "01:00", "ZZ", "+0é:00", "+01:00:00",
     ] {
-        assert!(parse_offset(given).is_err(), "{given:?} was accepted");
+        assert!(parse_offset("--offset", given, "").is_err(), "{given:?} was accepted");
     }
-    assert_eq!(parse_offset("-00:00").unwrap(), Offset::UTC);
-    assert_eq!(parse_offset("+05:45").unwrap(), offset(5 * 3600 + 45 * 60));
+    assert_eq!(parse_offset("--offset", "-00:00", "").unwrap(), Offset::UTC);
+    assert_eq!(parse_offset("--offset", "+05:45", "").unwrap(), offset(5 * 3600 + 45 * 60));
+}
+
+// ---- parse_twelve_hour and TakenOn ----------------------------------------
+
+/// The 24-hour clock reading VALUE names, which must read.
+fn twelve_hour(value: &str) -> DateTime {
+    let (clock, leap) = parse_twelve_hour(value).unwrap_or_else(|| panic!("{value:?} was refused"));
+    assert!(!leap, "{value:?} read as a leap second");
+    clock
+}
+
+#[test]
+fn parse_twelve_hour_reads_the_common_spellings_of_am_and_pm() {
+    let early = DateTime::constant(2026, 1, 10, 1, 30, 0, 0);
+    for value in [
+        "2026/01/10 1:30 AM", "2026/01/10 01:30 AM", "2026/1/10 1:30 am", "2026-01-10 1:30 A.M.",
+        "2026.01.10 1:30 a.m.", "2026/01/10 1:30 a.m", "2026/01/10 1:30 Am", "2026/01/10 1:30AM",
+        "2026/01/10 1:30\u{a0}AM", "2026/01/10 1:30\u{202f}AM", "2026/01/10   1:30 AM",
+        " 2026/01/10 1:30 AM ", "2026/01/10 1:30:00 AM",
+    ] {
+        assert_eq!(twelve_hour(value), early, "{value:?}");
+    }
+    assert_eq!(twelve_hour("2026/01/10 1:30 P.M."), DateTime::constant(2026, 1, 10, 13, 30, 0, 0));
+}
+
+#[test]
+fn parse_twelve_hour_puts_twelve_at_midnight_and_noon() {
+    assert_eq!(twelve_hour("2026/01/10 12:00 AM"), DateTime::constant(2026, 1, 10, 0, 0, 0, 0));
+    assert_eq!(twelve_hour("2026/01/10 12:59:59 AM"), DateTime::constant(2026, 1, 10, 0, 59, 59, 0));
+    assert_eq!(twelve_hour("2026/01/10 12:00 PM"), DateTime::constant(2026, 1, 10, 12, 0, 0, 0));
+    assert_eq!(twelve_hour("2026/01/10 11:59 PM"), DateTime::constant(2026, 1, 10, 23, 59, 0, 0));
+}
+
+#[test]
+fn parse_twelve_hour_keeps_a_fraction_of_a_second() {
+    assert_eq!(twelve_hour("2026/01/10 1:30:15.5 PM"), DateTime::constant(2026, 1, 10, 13, 30, 15, 500_000_000));
+    assert_eq!(twelve_hour("2026/01/10 1:30:15.123456789 PM"), DateTime::constant(2026, 1, 10, 13, 30, 15, 123_456_789));
+}
+
+/// Each of these is refused for one reason, named beside it, so a change
+/// that lets one through says which rule it broke.
+#[test]
+fn parse_twelve_hour_refuses_what_it_cannot_read_for_certain() {
+    for (value, why) in [
+        ("01/10/2026 1:30 AM", "month first"),
+        ("10/01/2026 1:30 AM", "day first"),
+        ("26/01/10 1:30 AM", "two-digit year"),
+        ("2026/01-10 1:30 AM", "mixed separators"),
+        ("2026/001/10 1:30 AM", "three-digit month"),
+        ("2026/02/30 1:30 AM", "no such day"),
+        ("0000/01/10 1:30 AM", "year zero"),
+        ("2026/01/10 0:30 AM", "hour zero"),
+        ("2026/01/10 13:30 PM", "24-hour hour"),
+        ("2026/01/10 1:30", "no AM or PM"),
+        ("2026/01/10 13:30", "24-hour time"),
+        ("2026/01/10 1:3 AM", "one-digit minute"),
+        ("2026/01/10 1:60 AM", "minute 60"),
+        ("2026/01/10 1:30:61 AM", "second 61"),
+        ("2026/01/10 1:30. AM", "fraction without seconds"),
+        ("2026/01/10 1:30:00. AM", "empty fraction"),
+        ("2026/01/10 1:30:00.1234567890 AM", "ten fraction digits"),
+        ("2026/01/10 1:30  AM", "two spaces before AM"),
+        ("2026/01/10 1:30 A", "no M"),
+        ("2026/01/10 1:30 AMX", "trailing text"),
+        ("2026/01/10 1:30 AM +01:00", "an offset of its own"),
+        ("2026/01/101:30 AM", "no space after the date"),
+        ("2026/01/10T1:30 AM", "T after the date"),
+        ("", "empty"),
+        ("2026/01/10 1:30 \u{e9}M", "non-ASCII where AM goes"),
+    ] {
+        assert!(parse_twelve_hour(value).is_none(), "{value:?} ({why}) was read");
+    }
+}
+
+#[test]
+fn parse_twelve_hour_marks_a_seconds_field_of_sixty() {
+    let (clock, leap) = parse_twelve_hour("2016/12/31 11:59:60 PM").unwrap();
+    assert_eq!(clock, DateTime::constant(2016, 12, 31, 23, 59, 59, 0));
+    assert!(leap);
+}
+
+#[test]
+fn taken_on_an_offset_places_the_reading_there() {
+    let clock = DateTime::constant(2026, 1, 10, 13, 30, 0, 0);
+    let stamp = TakenOn::Offset(offset(3600)).stamp(clock, false).unwrap();
+    assert_eq!(stamp.to_rfc3339(), "2026-01-10T13:30:00+01:00");
+}
+
+/// A leap second is the last second of a UTC month, so on +05:30 it is read
+/// at 05:29:60, and the same reading at 11:59:60 PM is a damaged value.
+#[test]
+fn taken_on_holds_a_leap_second_to_the_utc_month_end() {
+    let leap = |hour, minute| DateTime::constant(2017, 1, 1, hour, minute, 59, 0);
+    let india = TakenOn::Offset(offset(5 * 3600 + 1800));
+    assert_eq!(india.stamp(leap(5, 29), true).unwrap().to_rfc3339(), "2017-01-01T05:29:60+05:30");
+    assert!(india.stamp(leap(23, 59), true).is_none());
+}
+
+/// Europe/London goes from 01:00 to 02:00 on 2026-03-29 and from 02:00 back
+/// to 01:00 on 2026-10-25, so 01:30 is skipped on the first and happens twice
+/// on the second. Either side of each is settled and converts.
+#[test]
+fn taken_on_a_zone_refuses_a_reading_in_a_gap_or_a_fold() {
+    let london = TakenOn::Zone(bundled_zone("Europe/London").unwrap());
+    let at = |month, day, hour, minute| DateTime::constant(2026, month, day, hour, minute, 0, 0);
+    assert!(london.stamp(at(3, 29, 1, 30), false).is_none(), "gap");
+    assert!(london.stamp(at(10, 25, 1, 30), false).is_none(), "fold");
+    assert_eq!(london.stamp(at(3, 29, 0, 59), false).unwrap().to_rfc3339(), "2026-03-29T00:59:00+00:00");
+    assert_eq!(london.stamp(at(3, 29, 2, 0), false).unwrap().to_rfc3339(), "2026-03-29T02:00:00+01:00");
+    assert_eq!(london.stamp(at(10, 25, 0, 59), false).unwrap().to_rfc3339(), "2026-10-25T00:59:00+01:00");
+    assert_eq!(london.stamp(at(10, 25, 2, 0), false).unwrap().to_rfc3339(), "2026-10-25T02:00:00+00:00");
 }
 
 // ---- format_iso8601_duration ---------------------------------------------
