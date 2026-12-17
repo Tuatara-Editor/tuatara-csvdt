@@ -524,10 +524,11 @@ $ TZ=Europe/Stockholm csvdt -H -p -l0 -i 0,replace x.csv | tail -n +2 | sort
 ```
 
 `-t/--twelve-hour` reads a date and 12-hour time that carry no offset at all
-(`2026/01/10 1:30 AM`), so the command supplies it: a fixed offset, which
-like `-o` involves no zone rules, or `local`, which like `-l` takes the zone
-from `TZ` and its rules from the bundled database. A reading in the hour a
-zone skips or repeats names no moment or two, and is written `parse_err`:
+(`2026/01/10 1:30 AM`, or `01/10/2026 1:30 AM` with `--date-order mdy`), so the
+command supplies it: a fixed offset, which like `-o` involves no zone rules, or
+`local`, which like `-l` takes the zone from `TZ` and its rules from the bundled
+database. A reading in the hour a zone skips or repeats names no moment or two,
+and is written `parse_err`:
 
 ```bash
 $ printf '2026-10-25 1:30 AM\n2026-10-25 2:30 AM\n' | TZ=Europe/London csvdt -t0,local
@@ -782,7 +783,7 @@ into the binary, where the deprecated single-word names (`EET`, `WET`, `CET`,
 `MET`, `EST5EDT`) are links carrying their geographic zone's full history; an
 older release defined them as rules with no history, so name the geographic
 zone where a result has to be reproduced; `-o/--offset` accepts only offsets a real place uses;
-`-t/--twelve-hour` reads year-first dates only, and every row on the one offset or zone named;
+`-t/--twelve-hour` reads every row in one date order (`--date-order`) and on the one offset or zone named;
 `-d/--duration` with one column trusts the row order; `--comment`'s character
 is a reason to quote on the way out, so the output reads back, except under
 `--quote never`, and `nonnumeric` over numeric fields, where dropped rows are

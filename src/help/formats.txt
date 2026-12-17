@@ -72,14 +72,15 @@ An offset that is not a whole number of minutes cannot be
 written either; only -l/--local can produce one, and KNOWN
 LIMITS covers it.
 
-A year-first date and 12-hour time (read by -t/--twelve-hour,
-which converts FROM this format TO RFC3339): the date as year,
-month and day separated by '/', '-' or '.' (the same one both
-times), a space, then the
-time with AM or PM, e.g.
+A date and 12-hour time (read by -t/--twelve-hour, which
+converts FROM this format TO RFC3339): the date as year, month
+and day, or in the order --date-order names, separated by '/',
+'-' or '.' (the same one both times), a space, then the time
+with AM or PM, e.g.
 
 |    2026/01/10 1:30 AM
 |    2026-01-10 01:30:15.5 p.m.
+|    01/10/2026 1:30 PM            (with --date-order mdy)
 
 The value carries no offset, so -t is told one, or local; its
 own help gives every spelling read. A reading of 12 AM is

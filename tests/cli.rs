@@ -5758,10 +5758,10 @@ fn every_option_is_either_welcome_with_peek_or_refused_by_it() {
     ];
     /// A value that any of them will accept, so a refusal is the conflict with
     /// --peek rather than a value the option would have rejected anyway.
-    const VALUES: [(&str, &str); 18] = [
+    const VALUES: [(&str, &str); 19] = [
         ("--flexible", "widest"), ("--insert", "0,replace"),
         ("--rfc3339", "0"), ("--utc", "0"), ("--local", "0"),
-        ("--offset", "0,+02:00"), ("--twelve-hour", "0,Z"), ("--split", "0"), ("--duration", "0,1"),
+        ("--offset", "0,+02:00"), ("--twelve-hour", "0,Z"), ("--date-order", "mdy"), ("--split", "0"), ("--duration", "0,1"),
         ("--remove", "0"), ("--arrange", "1,0"), ("--trim", "all"),
         ("--read-delimiter", ";"), ("--comment", "#"),
         ("--print-delimiter", ";"), ("--quote", "always"),
@@ -5848,7 +5848,7 @@ fn every_option_is_either_welcome_with_peek_or_refused_by_it() {
 
     assert_eq!(welcome, WELCOME.len(), "not every welcome option was reached");
     assert_eq!(
-        refused, 16,
+        refused, 17,
         "--peek's conflict list has changed; peek.txt names the options it \
          refuses and needs to say the same",
     );
@@ -10021,4 +10021,53 @@ fn a_rule_that_keeps_daylight_time_all_year_has_no_change_at_new_year() {
         .assert()
         .success()
         .stdout("2025-12-31T23:30:00-04:00\n2026-01-01T00:00:00-04:00\n");
+}
+
+#[test]
+fn date_order_reads_month_first_and_day_first() {
+    csvdt()
+        .args(["-t0,+01:00", "--date-order", "mdy", "-i", "0,replace"])
+        .write_stdin("01/16/2026 1:30 PM\n16/01/2026 1:30 PM\n")
+        .assert()
+        .success()
+        .stdout("2026-01-16T13:30:00+01:00\nparse_err\n");
+    csvdt()
+        .args(["-t0,+01:00", "--date-order=DMY", "-i", "0,replace"])
+        .write_stdin("16/01/2026 1:30 PM\n01/16/2026 1:30 PM\n2026/01/16 1:30 PM\n")
+        .assert()
+        .success()
+        .stdout("2026-01-16T13:30:00+01:00\nparse_err\nparse_err\n");
+}
+
+/// With another action clap drops the requirement on -t, so the order is
+/// refused here rather than quietly ignored.
+#[test]
+fn date_order_without_twelve_hour_is_refused_rather_than_ignored() {
+    for arguments in [vec!["-u0", "--date-order", "mdy"], vec!["-o0,Z", "--date-order", "dmy"]] {
+        csvdt()
+            .args(&arguments)
+            .write_stdin("2024-01-01T00:00:00Z\n")
+            .assert()
+            .failure()
+            .code(100)
+            .stderr(predicate::str::contains("there is no '-t' here"));
+    }
+    csvdt()
+        .args(["--date-order", "mdy"])
+        .write_stdin("2024-01-01T00:00:00Z\n")
+        .assert()
+        .failure()
+        .code(2)
+        .stderr(predicate::str::contains("--twelve-hour"));
+}
+
+#[test]
+fn date_order_refuses_an_order_it_does_not_know() {
+    csvdt()
+        .args(["-t0,Z", "--date-order", "ydm"])
+        .write_stdin("2026/16/01 1:30 PM\n")
+        .assert()
+        .failure()
+        .code(2)
+        .stderr(predicate::str::contains("[possible values: ymd, mdy, dmy]"));
 }

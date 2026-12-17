@@ -429,13 +429,28 @@ impl TakenOn {
     }
 }
 
-/// Reads VALUE as a year-first date and a time on the 12-hour clock, such as
+/// The order of a date's year, month and day, which --date-order names for
+/// -t/--twelve-hour. One order for every row: a file is not read a row at a
+/// time by whichever order happens to fit.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DateOrder {
+    /// 2026/01/16, the default.
+    #[default]
+    YearMonthDay,
+    /// 01/16/2026.
+    MonthDayYear,
+    /// 16/01/2026.
+    DayMonthYear,
+}
+
+/// Reads VALUE as a date in ORDER and a time on the 12-hour clock, such as
 /// 2026/01/10 1:30 AM, and returns the clock reading on the 24-hour clock
 /// with whether its seconds field said 60, or None.
 ///
-/// What is read, after surrounding whitespace: four digits of year, a
-/// separator ('/', '-' or '.'), one or two digits of month, the same
-/// separator again, one or two digits of day; one or more spaces; the hour,
+/// What is read, after surrounding whitespace: the date's three fields in
+/// ORDER, four digits of year and one or two each of month and day, with a
+/// separator ('/', '-' or '.') between them, the same one both times; one or
+/// more spaces; the hour,
 /// 1 to 12 in one or two digits, ':' and two digits of minute, optionally
 /// ':' and two of second, and after those a '.' and one to nine digits of
 /// fraction. Then AM or PM, in either case and with or without a full stop
@@ -444,19 +459,14 @@ impl TakenOn {
 /// space (U+202F), which current date formatting libraries put before AM
 /// and PM in English.
 ///
-/// Only year-first dates are read. 01/02/2026 is 1 February in some
-/// countries and 2 January in others, and nothing in a file says which.
-/// An hour of 0 or of 13 and over is refused rather than read as a 24-hour
+/// No row is read in an order other than ORDER, even where only one order
+/// would fit it: 01/02/2026 is 1 February in some countries and 2 January in
+/// others, and nothing in a file says which. An hour of 0 or of 13 and over is refused rather than read as a 24-hour
 /// one: it means the column is not what the command says, and a value that
 /// disagrees with its own AM or PM is the one to mark.
-pub(crate) fn parse_twelve_hour(value: &str) -> Option<(DateTime, bool)> {
+pub(crate) fn parse_twelve_hour(value: &str, order: DateOrder) -> Option<(DateTime, bool)> {
     let mut text = value.trim();
-    let year = take_digits(&mut text, 4, 4)?;
-    let separator = text.chars().next().filter(|c| matches!(c, '/' | '-' | '.'))?;
-    text = &text[1..];
-    let month = take_digits(&mut text, 1, 2)?;
-    text = text.strip_prefix(separator)?;
-    let day = take_digits(&mut text, 1, 2)?;
+    let (year, month, day) = take_date(&mut text, order)?;
     let time = text.trim_start_matches(' ');
     if time.len() == text.len() {
         return None;
@@ -502,6 +512,26 @@ pub(crate) fn parse_twelve_hour(value: &str) -> Option<(DateTime, bool)> {
         nanos,
     ).ok()?;
     Some((clock, leap))
+}
+
+/// Takes a date in ORDER from the start of TEXT, moving TEXT past it, and
+/// returns its year, month and day, or None; see parse_twelve_hour.
+fn take_date(text: &mut &str, order: DateOrder) -> Option<(i32, i32, i32)> {
+    let widths = match order {
+        DateOrder::YearMonthDay => [(4, 4), (1, 2), (1, 2)],
+        DateOrder::MonthDayYear | DateOrder::DayMonthYear => [(1, 2), (1, 2), (4, 4)],
+    };
+    let first = take_digits(text, widths[0].0, widths[0].1)?;
+    let separator = text.chars().next().filter(|c| matches!(c, '/' | '-' | '.'))?;
+    *text = &text[1..];
+    let second = take_digits(text, widths[1].0, widths[1].1)?;
+    *text = text.strip_prefix(separator)?;
+    let third = take_digits(text, widths[2].0, widths[2].1)?;
+    Some(match order {
+        DateOrder::YearMonthDay => (first, second, third),
+        DateOrder::MonthDayYear => (third, first, second),
+        DateOrder::DayMonthYear => (third, second, first),
+    })
 }
 
 /// Takes the ASCII digits at the start of TEXT, moving TEXT past them, and

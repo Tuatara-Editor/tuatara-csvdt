@@ -8,7 +8,7 @@ use clap::crate_version;
 use crate::man::without_marks;
 use crate::man;
 use crate::zone::*;
-use crate::timestamp::TakenOn;
+use crate::timestamp::{DateOrder, TakenOn};
 use crate::{fatal, answer, answered, say_as_clap_would, without_trailing_padding};
 
 /// What --flexible does about records narrower than the rest.
@@ -72,9 +72,14 @@ pub(crate) enum Action {
     ToLocal(TimeZone),
     /// -o/--offset, to the offset given.
     ToOffset(Offset),
-    /// -t/--twelve-hour: a year-first date and 12-hour time to RFC3339, read
-    /// as taken on the clock given.
-    FromTwelveHour(TakenOn),
+    /// -t/--twelve-hour: a date and 12-hour time to RFC3339, read as taken
+    /// on the clock given, the date in the order --date-order names.
+    FromTwelveHour {
+        /// The clock the readings were taken on.
+        clock: TakenOn,
+        /// The order of the date's year, month and day.
+        order: DateOrder,
+    },
     /// -d/--duration: from the previous row's timestamp, or, with a second
     /// column, between the two columns of the same row.
     Duration {
@@ -181,6 +186,12 @@ pub(crate) const POSITIONS: [(&str, InsertPosition); 3] = [
     ("before", InsertPosition::Before),
     ("replace", InsertPosition::Replace),
     ("after", InsertPosition::After),
+];
+/// --date-order's orders.
+pub(crate) const DATE_ORDERS: [(&str, DateOrder); 3] = [
+    ("ymd", DateOrder::YearMonthDay),
+    ("mdy", DateOrder::MonthDayYear),
+    ("dmy", DateOrder::DayMonthYear),
 ];
 /// --flexible's modes.
 pub(crate) const FLEXIBLE_MODES: [(&str, FillMode); 3] = [
@@ -632,6 +643,8 @@ const DURATION: &str = include_str!("./help/duration.txt");
 const ROUND_SECONDS: &str = include_str!("./help/round_seconds.txt");
 /// The help for --offset.
 const OFFSET: &str = include_str!("./help/offset.txt");
+/// The help for --date-order.
+const DATE_ORDER: &str = include_str!("./help/date_order.txt");
 /// The help for -t/--twelve-hour.
 const TWELVE_HOUR: &str = include_str!("./help/twelve_hour.txt");
 /// The help for --remove.
@@ -902,6 +915,17 @@ fn conversion_args() -> Vec<clap::Arg> {
             .long("duration")
             .num_args(1)
             .required(false),
+        clap::Arg::new("date_order")
+            .action(clap::ArgAction::Set)
+            .value_name("ymd|mdy|dmy")
+            .help(help_summary(DATE_ORDER))
+            .long_help(DATE_ORDER)
+            .long("date-order")
+            .num_args(1)
+            .ignore_case(true)
+            .value_parser(abbreviated_values(&DATE_ORDERS))
+            .required(false)
+            .requires("action_twelve_hour"),
         clap::Arg::new("round_seconds")
             .action(clap::ArgAction::SetTrue)
             .help(help_summary(ROUND_SECONDS))
@@ -1081,6 +1105,7 @@ fn question_args() -> Vec<clap::Arg> {
                 "action_arrange",
                 "position",
                 "round_seconds",
+                "date_order",
                 "flexible",
                 "fill_log",
                 "quotes",
@@ -1360,7 +1385,19 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
                 "'--twelve-hour' expects <column>,<offset> or <column>,local, e.g. -t1,+01:00"))
         })?;
         args.selected_column = parse_column("--twelve-hour", column_word)?;
-        args.action = Action::FromTwelveHour(parse_clock(clock_word)?);
+        let order = matches.get_one::<String>("date_order")
+            .and_then(|word| resolve_value(&DATE_ORDERS, word))
+            .unwrap_or_default();
+        args.action = Action::FromTwelveHour { clock: parse_clock(clock_word)?, order };
+    }
+    // As for --round-seconds: clap's requirement goes when another action
+    // conflicts with -t, and the order would otherwise be quietly ignored.
+    if matches.contains_id("date_order") && !matches!(args.action, Action::FromTwelveHour { .. }) {
+        return Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "'--date-order' says how '-t/--twelve-hour' reads a date, and there \
+             is no '-t' here. Every other conversion reads RFC3339 or epoch \
+             seconds, whose order is fixed.")));
     }
 
     if let Some(value) = matches.get_one::<String>("position") {

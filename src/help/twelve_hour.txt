@@ -1,4 +1,4 @@
-Converts a year-first date and 12-hour time in the given column
+Converts a date and 12-hour time in the given column
 [0...] to RFC3339, read as taken on the clock you name after a
 comma: a UTC offset (e.g. -t1,+01:00, -t1,-0500, -t1,Z), or the
 word local for the zone -l/--local uses (-t1,local). So
@@ -8,9 +8,10 @@ word local for the zone -l/--local uses (-t1,local). So
 The date is the year, month and day, separated by '/', '-' or
 '.', the same one both times, with the month and day in one
 digit or two: 2026/1/10, 2026-01-10 and 2026.01.10 all read, and
-2026-01/10 is parse_err. A date with the day or month first is
-parse_err: 01/02/2026 is 1 February in some countries and
-2 January in others, and nothing in a file says which.
+2026-01/10 is parse_err. The year comes first unless
+--date-order names mdy or dmy: 01/02/2026 is 1 February in some
+countries and 2 January in others, and nothing in a file says
+which, so the order is never guessed.
 
 The time is the hour, 1 to 12, then minutes, and optionally
 seconds and a fraction of a second: 1:30, 01:30:15 and

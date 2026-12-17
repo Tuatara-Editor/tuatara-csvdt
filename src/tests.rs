@@ -862,7 +862,7 @@ fn parse_offset_takes_nothing_but_an_offset() {
 
 /// The 24-hour clock reading VALUE names, which must read.
 fn twelve_hour(value: &str) -> DateTime {
-    let (clock, leap) = parse_twelve_hour(value).unwrap_or_else(|| panic!("{value:?} was refused"));
+    let (clock, leap) = parse_twelve_hour(value, DateOrder::YearMonthDay).unwrap_or_else(|| panic!("{value:?} was refused"));
     assert!(!leap, "{value:?} read as a leap second");
     clock
 }
@@ -926,15 +926,63 @@ fn parse_twelve_hour_refuses_what_it_cannot_read_for_certain() {
         ("", "empty"),
         ("2026/01/10 1:30 \u{e9}M", "non-ASCII where AM goes"),
     ] {
-        assert!(parse_twelve_hour(value).is_none(), "{value:?} ({why}) was read");
+        assert!(parse_twelve_hour(value, DateOrder::YearMonthDay).is_none(), "{value:?} ({why}) was read");
     }
 }
 
 #[test]
 fn parse_twelve_hour_marks_a_seconds_field_of_sixty() {
-    let (clock, leap) = parse_twelve_hour("2016/12/31 11:59:60 PM").unwrap();
+    let (clock, leap) = parse_twelve_hour("2016/12/31 11:59:60 PM", DateOrder::YearMonthDay).unwrap();
     assert_eq!(clock, DateTime::constant(2016, 12, 31, 23, 59, 59, 0));
     assert!(leap);
+}
+
+/// Each order reads its own spelling of 16 January 2026 and no other's,
+/// even where the other's would fit: 01/02/2026 is not read day-first
+/// under mdy.
+#[test]
+fn parse_twelve_hour_reads_each_date_order_and_only_that_order() {
+    let want = DateTime::constant(2026, 1, 16, 13, 30, 0, 0);
+    let read = |value, order| parse_twelve_hour(value, order).map(|(clock, _)| clock);
+    for (order, own, others) in [
+        (DateOrder::YearMonthDay, "2026/01/16 1:30 PM", ["01/16/2026 1:30 PM", "16/01/2026 1:30 PM"]),
+        (DateOrder::MonthDayYear, "01/16/2026 1:30 PM", ["2026/01/16 1:30 PM", "16/01/2026 1:30 PM"]),
+        (DateOrder::DayMonthYear, "16/01/2026 1:30 PM", ["2026/01/16 1:30 PM", "01/16/2026 1:30 PM"]),
+    ] {
+        assert_eq!(read(own, order), Some(want), "{order:?} {own:?}");
+        for other in others {
+            assert_eq!(read(other, order), None, "{order:?} read {other:?}");
+        }
+    }
+    assert_eq!(read("1-2-2026 1:30 PM", DateOrder::MonthDayYear), Some(DateTime::constant(2026, 1, 2, 13, 30, 0, 0)));
+    assert_eq!(read("1.2.2026 1:30 PM", DateOrder::DayMonthYear), Some(DateTime::constant(2026, 2, 1, 13, 30, 0, 0)));
+}
+
+#[test]
+fn parse_twelve_hour_holds_every_order_to_the_same_field_rules() {
+    for (value, order, why) in [
+        ("01/16/26 1:30 PM", DateOrder::MonthDayYear, "two-digit year"),
+        ("16/01/26 1:30 PM", DateOrder::DayMonthYear, "two-digit year"),
+        ("01-16/2026 1:30 PM", DateOrder::MonthDayYear, "mixed separators"),
+        ("001/16/2026 1:30 PM", DateOrder::MonthDayYear, "three-digit month"),
+        ("02/30/2026 1:30 PM", DateOrder::MonthDayYear, "no such day"),
+        ("30/02/2026 1:30 PM", DateOrder::DayMonthYear, "no such day"),
+        ("13/01/2026 1:30 PM", DateOrder::MonthDayYear, "month 13"),
+        ("01/13/2026 1:30 PM", DateOrder::DayMonthYear, "month 13"),
+        ("01/16/0000 1:30 PM", DateOrder::MonthDayYear, "year zero"),
+        ("01/16/2026T1:30 PM", DateOrder::MonthDayYear, "T after the date"),
+    ] {
+        assert!(parse_twelve_hour(value, order).is_none(), "{value:?} ({why}) was read");
+    }
+}
+
+#[test]
+fn date_orders_are_read_by_word_and_by_unique_prefix() {
+    assert_eq!(resolve_value(&DATE_ORDERS, "MDY"), Some(DateOrder::MonthDayYear));
+    assert_eq!(resolve_value(&DATE_ORDERS, "d"), Some(DateOrder::DayMonthYear));
+    assert_eq!(resolve_value(&DATE_ORDERS, "y"), Some(DateOrder::YearMonthDay));
+    assert_eq!(resolve_value(&DATE_ORDERS, "dym"), None);
+    assert_eq!(DateOrder::default(), DateOrder::YearMonthDay);
 }
 
 #[test]

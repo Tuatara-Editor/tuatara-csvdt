@@ -2,11 +2,13 @@
 
 ## 1.3.0
 
-- `-t/--twelve-hour COLUMN,OFFSET` converts a year-first date and
-  12-hour time, such as `2026/01/10 1:30 AM` or `2026-01-10 01:20 p.m.`,
-  to RFC3339 on the offset given, or on the zone `-l` uses with `local`.
-  A day-first or month-first date, an hour outside 1 to 12, and a reading
-  the zone skips or repeats are `parse_err`.
+- `-t/--twelve-hour COLUMN,OFFSET` converts a date and 12-hour time, such
+  as `2026/01/10 1:30 AM` or `2026-01-10 01:20 p.m.`, to RFC3339 on the
+  offset given, or on the zone `-l` uses with `local`. `--date-order mdy`
+  or `dmy` reads month-first or day-first dates instead of year-first;
+  every row is read in the one order named. A date in another order, a
+  two-digit year, an hour outside 1 to 12, and a reading the zone skips
+  or repeats are `parse_err`.
 - A `TZ` rule that keeps daylight time all year, such as
   `EST5EDT,0/0,J365/25`, no longer gives standard time for the hours around
   New Year under `-l`; the zone code it comes from (jiff-core) is updated.

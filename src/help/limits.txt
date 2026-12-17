@@ -294,10 +294,12 @@ reaching back past then is affected at all, by at most 27
 seconds. A :60 that is not at a month end is refused rather than
 counted; see TIMESTAMP FORMATS.
 
-12-HOUR TIMES ARE READ YEAR-FIRST, AT ONE OFFSET OR ZONE
--t/--twelve-hour reads only a date with the year first. A date
-with the day or the month first is parse_err, since 01/02/2026
-cannot be read as one of them without a guess. The value has no
+12-HOUR TIMES ARE READ IN ONE DATE ORDER, AT ONE OFFSET OR ZONE
+-t/--twelve-hour reads every date in one order, year first
+unless --date-order names another, and a date in any other order
+is parse_err, since 01/02/2026 cannot be read as one of them
+without a guess. A file mixing orders needs each part converted
+with its own. The value has no
 offset of its own, so every row is read as taken on the one
 clock the command names; a file whose rows came from several
 places needs each group converted with its own. With local, a

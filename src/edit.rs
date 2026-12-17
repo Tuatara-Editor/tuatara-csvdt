@@ -136,7 +136,7 @@ pub(crate) fn plan_header_edit(len: usize, args: &ArgumentFlags) -> Result<RowEd
         Action::ToUtc => single("to_utc"),
         Action::ToLocal(_) => single("to_local"),
         Action::ToOffset(_) => single("to_offset"),
-        Action::FromTwelveHour(_) => single("from_twelve_hour"),
+        Action::FromTwelveHour { .. } => single("from_twelve_hour"),
         Action::Duration { second: Some(_) } => single("row_duration"),
         Action::Duration { second: None } => single("duration"),
     })
@@ -288,7 +288,7 @@ pub(crate) fn plan_row_edit(
             Ok(stamp) => to_rfc3339_in_range(stamp.on_offset(*offset)),
             Err(_) => parse_err(),
         }),
-        Action::FromTwelveHour(clock) => single(match parse_twelve_hour(&record[args.selected_column]) {
+        Action::FromTwelveHour { clock, order } => single(match parse_twelve_hour(&record[args.selected_column], *order) {
             Some((reading, leap)) => to_rfc3339_in_range(clock.stamp(reading, leap)),
             None => parse_err(),
         }),

@@ -95,8 +95,8 @@ MERIDIEMS = ["{}M", "{}m", "{}.M.", "{}.m.", "{}.M", "{}.m"]
 BEFORE_MERIDIEM = [" ", " ", "", "\u00a0", "\u202f"]
 
 
-def generate_twelve_hour(rng):
-    """A year-first 12-hour value in one of the spellings the help names,
+def generate_twelve_hour(rng, order="ymd"):
+    """A 12-hour value with its date in ORDER, in one of the spellings the help names,
     beside the same reading written as strptime's %I and %p expect, which is
     the reference: Python's own reading of the 12-hour clock, not this
     file's."""
@@ -108,8 +108,9 @@ def generate_twelve_hour(rng):
     fraction = rng.choice(["", "", ".5", ".123", ".999999"])
     with_seconds = fraction or rng.random() < 0.5
     sep = rng.choice("/-.")
-    text = (f"{year:04d}{sep}{rng.choice([f'{month:02d}', str(month)])}{sep}"
-            f"{rng.choice([f'{day:02d}', str(day)])}{' ' * rng.randint(1, 3)}"
+    fields = {"y": f"{year:04d}", "m": rng.choice([f"{month:02d}", str(month)]),
+              "d": rng.choice([f"{day:02d}", str(day)])}
+    text = (sep.join(fields[f] for f in order) + " " * rng.randint(1, 3) +
             f"{rng.choice([f'{hour:02d}', str(hour)])}:{minute:02d}"
             + (f":{second:02d}{fraction}" if with_seconds else "")
             + rng.choice(BEFORE_MERIDIEM)
@@ -209,6 +210,20 @@ def main():
         for text, row in zip(TWELVE_HOUR_REFUSED, rows[len(pairs):]):
             if row[2] != "parse_err":
                 note(f"-t{offset}", text, row[2], "the help says parse_err")
+
+    # -t --date-order: each order's own spelling is read as strptime reads
+    # the same date, and a year-first value, which fits neither, is not.
+    for order in ["mdy", "dmy"]:
+        ordered = [generate_twelve_hour(rng, order) for _ in range(count)]
+        rows = column(["-t1,Z", "--date-order", order],
+                      [text for text, _ in ordered] + [text for text, _ in pairs[:20]])
+        for (text, clock), row in zip(ordered, rows):
+            want = clock.replace(tzinfo=timezone.utc)
+            if row[2] == "parse_err" or reference(row[2]) != want:
+                note(f"-t --date-order {order}", text, row[2], f"!= {want.isoformat()}")
+        for (text, _), row in zip(pairs[:20], rows[len(ordered):]):
+            if row[2] != "parse_err":
+                note(f"-t --date-order {order}", text, row[2], "year-first, so parse_err")
 
     print(f"timestamp instants: seed {seed}, {count} values, {compared} rows "
           f"read back, {len(bad)} divergences")

@@ -204,7 +204,7 @@ def main():
     # not a value the option would have turned down on its own.
     VALUES = {"--flexible": "widest", "--insert": "0,replace",
               "--rfc3339": "0", "--utc": "0", "--local": "0",
-              "--offset": "0,+02:00", "--twelve-hour": "0,Z", "--split": "0", "--duration": "0,1",
+              "--offset": "0,+02:00", "--twelve-hour": "0,Z", "--date-order": "mdy", "--split": "0", "--duration": "0,1",
               "--remove": "0", "--arrange": "1,0", "--trim": "all",
               "--read-delimiter": ";", "--comment": "#",
               "--print-delimiter": ";", "--quote": "always",

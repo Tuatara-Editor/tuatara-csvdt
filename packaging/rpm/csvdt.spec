@@ -203,8 +203,9 @@ fi
 
 %changelog
 * Thu Dec 17 2026 Michael A Jones <yardquit@pm.me> - 1.3.0-1
-- -t/--twelve-hour converts a year-first date and 12-hour time, such as
-  2026/01/10 1:30 AM, to RFC3339 on a given offset or the local zone.
+- -t/--twelve-hour converts a date and 12-hour time, such as 2026/01/10
+  1:30 AM, to RFC3339 on a given offset or the local zone; --date-order
+  mdy or dmy reads month-first or day-first dates.
 - A TZ rule that keeps daylight time all year no longer gives standard
   time around New Year under -l (jiff 1.0.3, jiff-core 1.1.1).
 - Messages, line counts and memory use fixed as listed in CHANGELOG.md.
