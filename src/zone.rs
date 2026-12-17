@@ -163,11 +163,13 @@ pub(crate) enum ZoneFileError {
 ///
 /// Anything but a regular file is refused before it is opened, since opening
 /// some devices acts on them: a watchdog arms, a tape rewinds, a serial line
-/// raises its signals. The file is asked again once open, so one swapped in
-/// between the two questions is refused too. It is opened without waiting, so a fifo at the path is refused
-/// rather than waited on for a writer, and read to [`ZONE_FILE_LIMIT`] at
-/// most, so a file that grows without end, or a large one, is refused rather
-/// than read whole into memory.
+/// raises its signals. The file is asked again once open, so a path swapped
+/// for something else between the two questions is refused before anything
+/// is read from it, though by then it has been opened. Only a path the person
+/// running csvdt set can be swapped that way. It is opened without waiting,
+/// so a fifo at the path is refused rather than waited on for a writer, and
+/// read to [`ZONE_FILE_LIMIT`] at most, so a file that grows without end, or
+/// a large one, is refused rather than read whole into memory.
 pub(crate) fn zone_file(path: &str) -> Result<TimeZone, ZoneFileError> {
     use std::io::Read;
     match std::fs::metadata(path) {
