@@ -460,6 +460,18 @@ pub(crate) fn parse_clock(value: &str) -> Result<TakenOn, Box<dyn Error>> {
     }
 }
 
+/// Splits the value of OPTION, which takes a column, a comma and a second part
+/// as one value, at its first comma. A value with none is refused with a
+/// message naming the SHAPE of the second part and an EXAMPLE.
+pub(crate) fn column_and<'a>(option: &str, value: &'a str, shape: &str, example: &str)
+    -> Result<(&'a str, &'a str), Box<dyn Error>> {
+    value.split_once(',').ok_or_else(|| {
+        Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("'{option}' expects <column>,{shape}, e.g. {example}"))) as Box<dyn Error>
+    })
+}
+
 /// Reads the position word from -i's second value, which may be abbreviated.
 /// It becomes an InsertPosition here, once, so a typo is a clean startup error
 /// and the row loop works with the enum alone.
@@ -1419,21 +1431,14 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
     }
 
     if let Some(value) = matches.get_one::<String>("action_offset") {
-        let (column_word, offset_word) = value.split_once(',').ok_or_else(|| {
-            Box::new(std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                "'--offset' expects <column>,<offset>, e.g. -o1,-06:00"))
-        })?;
+        let (column_word, offset_word) = column_and("--offset", value, "<offset>", "-o1,-06:00")?;
         args.selected_column = parse_column("--offset", column_word)?;
         args.action = Action::ToOffset(parse_offset(offset_word, &OFFSET_TARGET)?);
     }
 
     if let Some(value) = matches.get_one::<String>("action_twelve_hour") {
-        let (column_word, clock_word) = value.split_once(',').ok_or_else(|| {
-            Box::new(std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                "'--twelve-hour' expects <column>,<offset> or <column>,local, e.g. -t1,+01:00"))
-        })?;
+        let (column_word, clock_word) =
+            column_and("--twelve-hour", value, "<offset> or <column>,local", "-t1,+01:00")?;
         args.selected_column = parse_column("--twelve-hour", column_word)?;
         let order = matches.get_one::<String>("date_order")
             .and_then(|word| resolve_value(&DATE_ORDERS, word))
@@ -1454,11 +1459,7 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
     }
 
     if let Some(value) = matches.get_one::<String>("position") {
-        let (column_word, position_word) = value.split_once(',').ok_or_else(|| {
-            Box::new(std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                "'--insert' expects <column>,<position>, e.g. -i1,replace"))
-        })?;
+        let (column_word, position_word) = column_and("--insert", value, "<position>", "-i1,replace")?;
         args.insert_column = Some(parse_signed_column("--insert", column_word)?);
         args.insert_position = parse_position_word(position_word)?;
     }
