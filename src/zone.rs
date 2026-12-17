@@ -161,14 +161,21 @@ pub(crate) enum ZoneFileError {
 
 /// The zone held in the TZif file at PATH.
 ///
-/// The file is opened once and asked, once open, whether it is a regular
-/// file, so it cannot be swapped for something else between the question and
-/// the read. It is opened without waiting, so a fifo at the path is refused
+/// Anything but a regular file is refused before it is opened, since opening
+/// some devices acts on them: a watchdog arms, a tape rewinds, a serial line
+/// raises its signals. The file is asked again once open, so one swapped in
+/// between the two questions is refused too. It is opened without waiting, so a fifo at the path is refused
 /// rather than waited on for a writer, and read to [`ZONE_FILE_LIMIT`] at
 /// most, so a file that grows without end, or a large one, is refused rather
 /// than read whole into memory.
 pub(crate) fn zone_file(path: &str) -> Result<TimeZone, ZoneFileError> {
     use std::io::Read;
+    match std::fs::metadata(path) {
+        Ok(about) if about.is_file() => {},
+        Ok(_) => return Err(ZoneFileError::NotRegular),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Err(ZoneFileError::Missing),
+        Err(error) => return Err(ZoneFileError::Unreadable(error.to_string())),
+    }
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     #[cfg(unix)]

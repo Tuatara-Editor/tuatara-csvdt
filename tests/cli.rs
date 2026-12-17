@@ -10113,3 +10113,44 @@ fn century_without_twelve_hour_is_refused_rather_than_ignored() {
         .code(100)
         .stderr(predicate::str::contains("'--century' says how '-t/--twelve-hour' reads a date"));
 }
+
+/// A TZ path naming something other than a regular file is refused without
+/// being opened, since opening some devices acts on them: a watchdog arms,
+/// a tape rewinds. A fifo shows it: a writer waiting on it is let through
+/// only if something opens it to read.
+#[cfg(unix)]
+#[test]
+fn a_tz_path_that_is_not_a_regular_file_is_refused_without_being_opened() {
+    let dir = scratch_dir("a_tz_path_that_is_not_a_regular_file_is_refused_without_being_opened");
+    std::fs::create_dir_all(&dir).unwrap();
+    let fifo = dir.join("zone");
+    let made = std::process::Command::new("mkfifo").arg(&fifo).status().unwrap();
+    assert!(made.success());
+    let (opened, heard) = std::sync::mpsc::channel();
+    let writer = {
+        let fifo = fifo.clone();
+        std::thread::spawn(move || {
+            let file = std::fs::OpenOptions::new().write(true).open(fifo);
+            opened.send(()).unwrap();
+            drop(file);
+        })
+    };
+    // Long enough for the writer to be waiting before csvdt starts.
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    csvdt()
+        .args(["-l0"])
+        .env("TZ", format!(":{}", fifo.display()))
+        .write_stdin("2024-01-01T00:00:00Z\n")
+        .timeout(std::time::Duration::from_secs(10))
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("not a regular file"));
+    let let_through = heard.recv_timeout(std::time::Duration::from_millis(500)).is_ok();
+    // Open it here, so the writer is not left waiting either way.
+    use std::os::unix::fs::OpenOptionsExt;
+    let _reader = std::fs::OpenOptions::new().read(true)
+        .custom_flags(libc::O_NONBLOCK).open(&fifo).unwrap();
+    writer.join().unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(!let_through, "csvdt opened the fifo TZ named");
+}
