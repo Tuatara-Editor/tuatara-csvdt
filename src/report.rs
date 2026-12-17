@@ -252,7 +252,7 @@ pub(crate) fn report_tally(tally: &Tally, comment: Option<char>, delimiter: char
             format!(
                 "nothing converted: all {} values were written as {}. Check the \
                  column number, and that the timestamps are in a format csvdt \
-                 reads -- '--help' ends with TIMESTAMP FORMATS. The output was \
+                 reads -- '--help' has a TIMESTAMP FORMATS section. The output was \
                  written either way; this status is what says it holds no \
                  converted value.",
                 tally.converted, PARSE_ERR),

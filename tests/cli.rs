@@ -6302,6 +6302,25 @@ fn rfc3339_reports_epoch_milliseconds_rather_than_answering_with_a_useless_year(
     let help = String::from_utf8(csvdt().arg("--help").output().unwrap().stdout)
         .expect("the help should be UTF-8");
     assert!(help.contains("Millisecond"), "TIMESTAMP FORMATS no longer names it");
+    // And where it says the section is, it is: the message once said '--help'
+    // ends with it, which stopped being true when sections were added after.
+    let said = csvdt()
+        .args(["-r0"])
+        .write_stdin("1753444800000\n")
+        .output()
+        .unwrap();
+    let said = String::from_utf8(said.stderr).unwrap().split_whitespace().collect::<Vec<_>>().join(" ");
+    let last_heading = help.lines()
+        .filter(|line| !line.is_empty() && line.chars().all(|c| c.is_ascii_uppercase() || c == ' '))
+        .last()
+        .unwrap();
+    if said.contains("'--help' ends with") {
+        assert!(said.contains(&format!("'--help' ends with {last_heading}.")),
+                "the message says --help ends with a section it does not end with: {said}");
+    }
+    assert!(said.contains("'--help' has a TIMESTAMP FORMATS section")
+            || said.contains(&format!("'--help' ends with {last_heading}.")),
+            "the message no longer points at TIMESTAMP FORMATS: {said}");
     assert!(help.contains("Divide by 1000"), "nor says what to do about it");
 }
 
