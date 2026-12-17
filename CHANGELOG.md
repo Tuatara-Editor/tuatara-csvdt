@@ -7,6 +7,11 @@
   to RFC3339 on the offset given, or on the zone `-l` uses with `local`.
   A day-first or month-first date, an hour outside 1 to 12, and a reading
   the zone skips or repeats are `parse_err`.
+- A `TZ` rule that keeps daylight time all year, such as
+  `EST5EDT,0/0,J365/25`, no longer gives standard time for the hours around
+  New Year under `-l`; the zone code it comes from (jiff-core) is updated.
+- Updated: jiff 1.0.3 (jiff-core 1.1.1), clap 4.6.10, clap_mangen 0.3.4,
+  libc 0.2.191.
 - A comment or blank line straight after a byte-order mark is skipped as
   line 1, so `--lines`, the fill log and messages give the next record
   line 2.

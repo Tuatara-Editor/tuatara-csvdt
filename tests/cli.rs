@@ -10000,3 +10000,25 @@ fn twelve_hour_local_reads_a_leap_second_only_where_the_zone_had_it() {
             .stdout(format!("{expected}\nparse_err\n"));
     }
 }
+
+/// A POSIX rule whose daylight time runs from the first moment of the year to
+/// past its last keeps daylight time all year, and has no change at New Year
+/// for -l to cross or for -t to find a gap in. jiff-core 1.0.1 read one there,
+/// giving -05:00 for New Year's Eve evening and refusing readings around it.
+#[test]
+fn a_rule_that_keeps_daylight_time_all_year_has_no_change_at_new_year() {
+    csvdt()
+        .args(["-l0", "-i", "0,replace"])
+        .env("TZ", "EST5EDT,0/0,J365/25")
+        .write_stdin("2026-01-01T00:00:00Z\n2026-07-01T00:00:00Z\n")
+        .assert()
+        .success()
+        .stdout("2025-12-31T20:00:00-04:00\n2026-06-30T20:00:00-04:00\n");
+    csvdt()
+        .args(["-t0,local", "-i", "0,replace"])
+        .env("TZ", "EST5EDT,0/0,J365/25")
+        .write_stdin("2025/12/31 11:30 PM\n2026/01/01 12:00 AM\n")
+        .assert()
+        .success()
+        .stdout("2025-12-31T23:30:00-04:00\n2026-01-01T00:00:00-04:00\n");
+}
