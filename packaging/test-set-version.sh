@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests packaging/set-version.sh on a scratch copy of the tree, which it
-# leaves untouched: a dot in the old version is not a wildcard, and anything
-# but three numbers is refused.
+# leaves untouched: a dot in the old version is not a wildcard, a version
+# inside a longer number is not the version, and anything but three numbers
+# is refused.
 #
 #   packaging/test-set-version.sh
 set -euo pipefail
@@ -15,6 +16,9 @@ cd "$scratch"
 old=$(grep -m1 '^version = ' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
 lookalike=$(printf '%s' "$old" | tr '.' 'x')
 echo "text naming $lookalike" >> README.md
+# The old version with a digit on either side, as M11.2.0 holds 1.2.0 in a
+# POSIX TZ rule.
+echo "rule M1$old and number ${old}5" >> README.md
 
 if packaging/set-version.sh "$old-rc1" >/dev/null 2>&1; then
     echo "FAIL: a pre-release suffix was accepted" >&2
@@ -23,6 +27,10 @@ fi
 packaging/set-version.sh 9.8.7 >/dev/null
 if ! grep -qF "text naming $lookalike" README.md; then
     echo "FAIL: '$lookalike' was rewritten as though its x were a dot" >&2
+    exit 1
+fi
+if ! grep -qF "rule M1$old and number ${old}5" README.md; then
+    echo "FAIL: the version was rewritten inside a longer number" >&2
     exit 1
 fi
 grep -q '^version = "9.8.7"' Cargo.toml || { echo "FAIL: Cargo.toml" >&2; exit 1; }

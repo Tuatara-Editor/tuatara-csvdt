@@ -76,7 +76,9 @@ sed -i "1,$((changelog_at - 1)){
 # and rewriting it moves the blame onto this one. Nothing here can tell the
 # two apart, so the lines are printed below and read by a person.
 rewrote=$(grep -Fn "$old" README.md packaging/rpm/README.md || true)
-sed -i "s/$old_re/$new/g" README.md packaging/rpm/README.md
+# Only where no digit or dot runs on from it, so a longer number that holds
+# the version (M11.2.0 in a TZ rule holds 1.2.0) is left alone.
+sed -i "s/\(^\|[^0-9.]\)$old_re\([^0-9]\|$\)/\1$new\2/g" README.md packaging/rpm/README.md
 
 # And the changelog's heading, which is the one line in that file that is
 # about the release being made rather than about one already made.
