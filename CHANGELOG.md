@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - `-t/--twelve-hour COLUMN,OFFSET` converts a year-first date and
   12-hour time, such as `2026/01/10 1:30 AM` or `2026-01-10 01:20 p.m.`,
@@ -12,6 +12,9 @@
   New Year under `-l`; the zone code it comes from (jiff-core) is updated.
 - Updated: jiff 1.0.3 (jiff-core 1.1.1), clap 4.6.10, clap_mangen 0.3.4,
   libc 0.2.191.
+- The prebuilt binaries' `THIRD-PARTY-LICENSES` text ends with the Rust
+  standard library's licence notice and the texts it names, taken from
+  the toolchain that built them.
 - A comment or blank line straight after a byte-order mark is skipped as
   line 1, so `--lines`, the fill log and messages give the next record
   line 2.

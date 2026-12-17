@@ -13,7 +13,7 @@
 #
 #     spectool -g csvdt.spec          # or fetch Source0 by hand
 #     cargo vendor --locked           # in an unpacked source tree
-#     tar czf csvdt-1.2.0-vendor.tar.gz vendor/
+#     tar czf csvdt-1.3.0-vendor.tar.gz vendor/
 #     rpmbuild -ba csvdt.spec
 #
 # rust2rpm is the maintained route for getting a Rust package into Fedora
@@ -36,7 +36,7 @@
 %{!?_emacs_sitestartdir: %global _emacs_sitestartdir %{_emacs_sitelispdir}/site-start.d}
 
 Name:           csvdt
-Version:        1.2.0
+Version:        1.3.0
 Release:        1%{?dist}
 Summary:        Parse CSV files and convert the timestamps in them
 
@@ -202,6 +202,13 @@ fi
 %{_emacs_sitestartdir}/%{crate}-init.el
 
 %changelog
+* Thu Dec 17 2026 Michael A Jones <yardquit@pm.me> - 1.3.0-1
+- -t/--twelve-hour converts a year-first date and 12-hour time, such as
+  2026/01/10 1:30 AM, to RFC3339 on a given offset or the local zone.
+- A TZ rule that keeps daylight time all year no longer gives standard
+  time around New Year under -l (jiff 1.0.3, jiff-core 1.1.1).
+- Messages, line counts and memory use fixed as listed in CHANGELOG.md.
+
 * Sun Nov 22 2026 Michael A Jones <yardquit@pm.me> - 1.2.0-1
 - --lines RANGES converts only the records on the lines named, taking a
   record that runs over several lines whole.
