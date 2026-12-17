@@ -862,7 +862,7 @@ fn parse_offset_takes_nothing_but_an_offset() {
 
 /// The 24-hour clock reading VALUE names, which must read.
 fn twelve_hour(value: &str) -> DateTime {
-    let (clock, leap) = parse_twelve_hour(value, DateOrder::YearMonthDay).unwrap_or_else(|| panic!("{value:?} was refused"));
+    let (clock, leap) = parse_twelve_hour(value, DateForm::default()).unwrap_or_else(|| panic!("{value:?} was refused"));
     assert!(!leap, "{value:?} read as a leap second");
     clock
 }
@@ -926,13 +926,13 @@ fn parse_twelve_hour_refuses_what_it_cannot_read_for_certain() {
         ("", "empty"),
         ("2026/01/10 1:30 \u{e9}M", "non-ASCII where AM goes"),
     ] {
-        assert!(parse_twelve_hour(value, DateOrder::YearMonthDay).is_none(), "{value:?} ({why}) was read");
+        assert!(parse_twelve_hour(value, DateForm::default()).is_none(), "{value:?} ({why}) was read");
     }
 }
 
 #[test]
 fn parse_twelve_hour_marks_a_seconds_field_of_sixty() {
-    let (clock, leap) = parse_twelve_hour("2016/12/31 11:59:60 PM", DateOrder::YearMonthDay).unwrap();
+    let (clock, leap) = parse_twelve_hour("2016/12/31 11:59:60 PM", DateForm::default()).unwrap();
     assert_eq!(clock, DateTime::constant(2016, 12, 31, 23, 59, 59, 0));
     assert!(leap);
 }
@@ -943,7 +943,7 @@ fn parse_twelve_hour_marks_a_seconds_field_of_sixty() {
 #[test]
 fn parse_twelve_hour_reads_each_date_order_and_only_that_order() {
     let want = DateTime::constant(2026, 1, 16, 13, 30, 0, 0);
-    let read = |value, order| parse_twelve_hour(value, order).map(|(clock, _)| clock);
+    let read = |value, order| parse_twelve_hour(value, DateForm { order, century: None }).map(|(clock, _)| clock);
     for (order, own, others) in [
         (DateOrder::YearMonthDay, "2026/01/16 1:30 PM", ["01/16/2026 1:30 PM", "16/01/2026 1:30 PM"]),
         (DateOrder::MonthDayYear, "01/16/2026 1:30 PM", ["2026/01/16 1:30 PM", "16/01/2026 1:30 PM"]),
@@ -972,7 +972,40 @@ fn parse_twelve_hour_holds_every_order_to_the_same_field_rules() {
         ("01/16/0000 1:30 PM", DateOrder::MonthDayYear, "year zero"),
         ("01/16/2026T1:30 PM", DateOrder::MonthDayYear, "T after the date"),
     ] {
-        assert!(parse_twelve_hour(value, order).is_none(), "{value:?} ({why}) was read");
+        assert!(parse_twelve_hour(value, DateForm { order, century: None }).is_none(), "{value:?} ({why}) was read");
+    }
+}
+
+/// A two-digit year takes the century named, in every order; a four-digit
+/// one is read as written; three digits, or two with no century, are not.
+#[test]
+fn parse_twelve_hour_puts_a_two_digit_year_in_the_century_named() {
+    let read = |value, order, century| {
+        parse_twelve_hour(value, DateForm { order, century }).map(|(clock, _)| clock.year())
+    };
+    assert_eq!(read("26/01/16 1:30 PM", DateOrder::YearMonthDay, Some(20)), Some(2026));
+    assert_eq!(read("12/31/99 1:30 PM", DateOrder::MonthDayYear, Some(19)), Some(1999));
+    assert_eq!(read("31/12/00 1:30 PM", DateOrder::DayMonthYear, Some(20)), Some(2000));
+    assert_eq!(read("12/31/2020 1:30 PM", DateOrder::MonthDayYear, Some(19)), Some(2020));
+    assert_eq!(read("12/31/05 1:30 PM", DateOrder::MonthDayYear, Some(0)), Some(5));
+    for (value, order, century, why) in [
+        ("12/31/99 1:30 PM", DateOrder::MonthDayYear, None, "no century"),
+        ("12/31/202 1:30 PM", DateOrder::MonthDayYear, Some(20), "three digits"),
+        ("12/31/9 1:30 PM", DateOrder::MonthDayYear, Some(20), "one digit"),
+        ("12/31/00 1:30 PM", DateOrder::MonthDayYear, Some(0), "year zero"),
+        ("02/29/23 1:30 PM", DateOrder::MonthDayYear, Some(20), "no 29 February in 2023"),
+    ] {
+        assert_eq!(read(value, order, century), None, "{value:?} ({why}) was read");
+    }
+}
+
+#[test]
+fn parse_century_takes_a_whole_hundred_in_four_digits_only() {
+    assert_eq!(parse_century("2000").unwrap(), 20);
+    assert_eq!(parse_century("1900").unwrap(), 19);
+    assert_eq!(parse_century("0000").unwrap(), 0);
+    for given in ["20", "21", "2026", "200", "20000", " 2000", "2000 ", "+200", "", "2\u{0660}00"] {
+        assert!(parse_century(given).is_err(), "{given:?} was accepted");
     }
 }
 

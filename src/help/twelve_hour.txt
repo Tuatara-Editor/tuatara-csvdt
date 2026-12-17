@@ -11,7 +11,8 @@ digit or two: 2026/1/10, 2026-01-10 and 2026.01.10 all read, and
 2026-01/10 is parse_err. The year comes first unless
 --date-order names mdy or dmy: 01/02/2026 is 1 February in some
 countries and 2 January in others, and nothing in a file says
-which, so the order is never guessed.
+which, so the order is never guessed. The year is four digits,
+or two when --century names the hundred they are in.
 
 The time is the hour, 1 to 12, then minutes, and optionally
 seconds and a fraction of a second: 1:30, 01:30:15 and

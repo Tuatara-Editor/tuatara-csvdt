@@ -288,7 +288,7 @@ pub(crate) fn plan_row_edit(
             Ok(stamp) => to_rfc3339_in_range(stamp.on_offset(*offset)),
             Err(_) => parse_err(),
         }),
-        Action::FromTwelveHour { clock, order } => single(match parse_twelve_hour(&record[args.selected_column], *order) {
+        Action::FromTwelveHour { clock, date } => single(match parse_twelve_hour(&record[args.selected_column], *date) {
             Some((reading, leap)) => to_rfc3339_in_range(clock.stamp(reading, leap)),
             None => parse_err(),
         }),

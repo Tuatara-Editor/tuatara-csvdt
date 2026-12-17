@@ -1,0 +1,12 @@
+Reads a two-digit year in -t/--twelve-hour's dates as one in the
+hundred years starting at the year given, which must be a whole
+hundred: with --century 2000, 26 is 2026 and 99 is 2099; with
+--century 1900, 99 is 1999. Without it a two-digit year is
+parse_err, since there is no agreed rule for its century: one
+tool reads 30 as 2030 and another as 1930. A four-digit year is
+read as written either way, and a year of three digits is
+parse_err.
+
+One hundred for every row, so a column holding dates from both
+sides of a century's turn needs each part converted with its
+own. Only for -t, as --date-order is.

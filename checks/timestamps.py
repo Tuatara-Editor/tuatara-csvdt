@@ -95,12 +95,14 @@ MERIDIEMS = ["{}M", "{}m", "{}.M.", "{}.m.", "{}.M", "{}.m"]
 BEFORE_MERIDIEM = [" ", " ", "", "\u00a0", "\u202f"]
 
 
-def generate_twelve_hour(rng, order="ymd"):
+def generate_twelve_hour(rng, order="ymd", century=None):
     """A 12-hour value with its date in ORDER, in one of the spellings the help names,
     beside the same reading written as strptime's %I and %p expect, which is
     the reference: Python's own reading of the 12-hour clock, not this
     file's."""
     year = rng.choice([rng.randint(1, 9999), rng.randint(1970, 2035), 1, 9999])
+    if century is not None:
+        year = rng.choice([century, century + 99, rng.randint(century, century + 99)])
     month = rng.randint(1, 12)
     day = rng.randint(1, calendar.monthrange(year, month)[1])
     hour, minute, second = rng.randint(1, 12), rng.randint(0, 59), rng.randint(0, 59)
@@ -108,7 +110,7 @@ def generate_twelve_hour(rng, order="ymd"):
     fraction = rng.choice(["", "", ".5", ".123", ".999999"])
     with_seconds = fraction or rng.random() < 0.5
     sep = rng.choice("/-.")
-    fields = {"y": f"{year:04d}", "m": rng.choice([f"{month:02d}", str(month)]),
+    fields = {"y": f"{year:04d}" if century is None else f"{year % 100:02d}", "m": rng.choice([f"{month:02d}", str(month)]),
               "d": rng.choice([f"{day:02d}", str(day)])}
     text = (sep.join(fields[f] for f in order) + " " * rng.randint(1, 3) +
             f"{rng.choice([f'{hour:02d}', str(hour)])}:{minute:02d}"
@@ -224,6 +226,16 @@ def main():
         for (text, _), row in zip(pairs[:20], rows[len(ordered):]):
             if row[2] != "parse_err":
                 note(f"-t --date-order {order}", text, row[2], "year-first, so parse_err")
+
+    # -t --century: a two-digit year in the hundred named, in each order.
+    for order, century in [("ymd", 2000), ("mdy", 1900), ("dmy", 2000)]:
+        ordered = [generate_twelve_hour(rng, order, century) for _ in range(count)]
+        rows = column(["-t1,Z", "--date-order", order, "--century", str(century)],
+                      [text for text, _ in ordered])
+        for (text, clock), row in zip(ordered, rows):
+            want = clock.replace(tzinfo=timezone.utc)
+            if row[2] == "parse_err" or reference(row[2]) != want:
+                note(f"-t --century {century}", text, row[2], f"!= {want.isoformat()}")
 
     print(f"timestamp instants: seed {seed}, {count} values, {compared} rows "
           f"read back, {len(bad)} divergences")

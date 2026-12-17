@@ -5758,10 +5758,10 @@ fn every_option_is_either_welcome_with_peek_or_refused_by_it() {
     ];
     /// A value that any of them will accept, so a refusal is the conflict with
     /// --peek rather than a value the option would have rejected anyway.
-    const VALUES: [(&str, &str); 19] = [
+    const VALUES: [(&str, &str); 20] = [
         ("--flexible", "widest"), ("--insert", "0,replace"),
         ("--rfc3339", "0"), ("--utc", "0"), ("--local", "0"),
-        ("--offset", "0,+02:00"), ("--twelve-hour", "0,Z"), ("--date-order", "mdy"), ("--split", "0"), ("--duration", "0,1"),
+        ("--offset", "0,+02:00"), ("--twelve-hour", "0,Z"), ("--date-order", "mdy"), ("--century", "2000"), ("--split", "0"), ("--duration", "0,1"),
         ("--remove", "0"), ("--arrange", "1,0"), ("--trim", "all"),
         ("--read-delimiter", ";"), ("--comment", "#"),
         ("--print-delimiter", ";"), ("--quote", "always"),
@@ -5848,7 +5848,7 @@ fn every_option_is_either_welcome_with_peek_or_refused_by_it() {
 
     assert_eq!(welcome, WELCOME.len(), "not every welcome option was reached");
     assert_eq!(
-        refused, 17,
+        refused, 18,
         "--peek's conflict list has changed; peek.txt names the options it \
          refuses and needs to say the same",
     );
@@ -10070,4 +10070,46 @@ fn date_order_refuses_an_order_it_does_not_know() {
         .failure()
         .code(2)
         .stderr(predicate::str::contains("[possible values: ymd, mdy, dmy]"));
+}
+
+#[test]
+fn century_reads_a_two_digit_year_in_the_hundred_named() {
+    csvdt()
+        .args(["-t0,Z", "--date-order", "mdy", "--century", "1900", "-i", "0,replace"])
+        .write_stdin("12/31/99 1:30 PM\n12/31/2020 1:30 PM\n12/31/202 1:30 PM\n")
+        .assert()
+        .success()
+        .stdout("1999-12-31T13:30:00+00:00\n2020-12-31T13:30:00+00:00\nparse_err\n");
+    csvdt()
+        .args(["-t0,Z", "--century=2000", "-i", "0,replace"])
+        .write_stdin("26/01/16 1:30 PM\n")
+        .assert()
+        .success()
+        .stdout("2026-01-16T13:30:00+00:00\n");
+}
+
+/// The value is a year, never a century's number, so 20 and 21 are both
+/// refused rather than one of them read as the 2000s.
+#[test]
+fn century_refuses_anything_but_a_whole_hundred() {
+    for given in ["20", "21", "2026", "20000"] {
+        csvdt()
+            .args(["-t0,Z", "--century", given])
+            .write_stdin("26/01/16 1:30 PM\n")
+            .assert()
+            .failure()
+            .code(100)
+            .stderr(predicate::str::contains("like 1900 or 2000"));
+    }
+}
+
+#[test]
+fn century_without_twelve_hour_is_refused_rather_than_ignored() {
+    csvdt()
+        .args(["-u0", "--century", "2000"])
+        .write_stdin("2024-01-01T00:00:00Z\n")
+        .assert()
+        .failure()
+        .code(100)
+        .stderr(predicate::str::contains("'--century' says how '-t/--twelve-hour' reads a date"));
 }

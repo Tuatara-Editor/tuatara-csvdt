@@ -8,7 +8,7 @@ use clap::crate_version;
 use crate::man::without_marks;
 use crate::man;
 use crate::zone::*;
-use crate::timestamp::{DateOrder, TakenOn};
+use crate::timestamp::{DateForm, DateOrder, TakenOn};
 use crate::{fatal, answer, answered, say_as_clap_would, without_trailing_padding};
 
 /// What --flexible does about records narrower than the rest.
@@ -73,12 +73,12 @@ pub(crate) enum Action {
     /// -o/--offset, to the offset given.
     ToOffset(Offset),
     /// -t/--twelve-hour: a date and 12-hour time to RFC3339, read as taken
-    /// on the clock given, the date in the order --date-order names.
+    /// on the clock given, the date as --date-order and --century say.
     FromTwelveHour {
         /// The clock the readings were taken on.
         clock: TakenOn,
-        /// The order of the date's year, month and day.
-        order: DateOrder,
+        /// The date's order, and the century of a two-digit year.
+        date: DateForm,
     },
     /// -d/--duration: from the previous row's timestamp, or, with a second
     /// column, between the two columns of the same row.
@@ -411,6 +411,25 @@ pub(crate) fn parse_offset(option: &str, value: &str, also: &str) -> Result<Offs
     Offset::from_seconds(seconds).map_err(|_| malformed())
 }
 
+/// Reads --century's value: the first year of the hundred a two-digit year
+/// is in, written in four digits and a whole hundred, such as 2000 for
+/// 2000 to 2099. Taken as a year rather than a century's number, which
+/// would leave 20 and 21 both meaning the 2000s to someone, and refused
+/// unless it is exactly that, so 20 or 2026 is reported rather than read.
+pub(crate) fn parse_century(value: &str) -> Result<i32, Box<dyn Error>> {
+    let year = match value.len() == 4 && value.bytes().all(|byte| byte.is_ascii_digit()) {
+        true => value.parse::<i32>().ok(),
+        false => None,
+    };
+    match year {
+        Some(year) if year % 100 == 0 => Ok(year / 100),
+        _ => Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("'--century' expects the first year of a hundred, like 1900 or 2000, \
+                     not {}", shown(value))))),
+    }
+}
+
 /// Reads the clock -t/--twelve-hour is told its readings were taken on: the
 /// word local, in any case, for the zone -l/--local would use, resolved
 /// once here rather than per row, or else a UTC offset as -o/--offset takes
@@ -643,6 +662,8 @@ const DURATION: &str = include_str!("./help/duration.txt");
 const ROUND_SECONDS: &str = include_str!("./help/round_seconds.txt");
 /// The help for --offset.
 const OFFSET: &str = include_str!("./help/offset.txt");
+/// The help for --century.
+const CENTURY: &str = include_str!("./help/century.txt");
 /// The help for --date-order.
 const DATE_ORDER: &str = include_str!("./help/date_order.txt");
 /// The help for -t/--twelve-hour.
@@ -926,6 +947,15 @@ fn conversion_args() -> Vec<clap::Arg> {
             .value_parser(abbreviated_values(&DATE_ORDERS))
             .required(false)
             .requires("action_twelve_hour"),
+        clap::Arg::new("century")
+            .action(clap::ArgAction::Set)
+            .value_name("year")
+            .help(help_summary(CENTURY))
+            .long_help(CENTURY)
+            .long("century")
+            .num_args(1)
+            .required(false)
+            .requires("action_twelve_hour"),
         clap::Arg::new("round_seconds")
             .action(clap::ArgAction::SetTrue)
             .help(help_summary(ROUND_SECONDS))
@@ -1106,6 +1136,7 @@ fn question_args() -> Vec<clap::Arg> {
                 "position",
                 "round_seconds",
                 "date_order",
+                "century",
                 "flexible",
                 "fill_log",
                 "quotes",
@@ -1388,16 +1419,19 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
         let order = matches.get_one::<String>("date_order")
             .and_then(|word| resolve_value(&DATE_ORDERS, word))
             .unwrap_or_default();
-        args.action = Action::FromTwelveHour { clock: parse_clock(clock_word)?, order };
+        let century = matches.get_one::<String>("century").map(|value| parse_century(value)).transpose()?;
+        args.action = Action::FromTwelveHour { clock: parse_clock(clock_word)?, date: DateForm { order, century } };
     }
     // As for --round-seconds: clap's requirement goes when another action
-    // conflicts with -t, and the order would otherwise be quietly ignored.
-    if matches.contains_id("date_order") && !matches!(args.action, Action::FromTwelveHour { .. }) {
-        return Err(Box::new(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "'--date-order' says how '-t/--twelve-hour' reads a date, and there \
-             is no '-t' here. Every other conversion reads RFC3339 or epoch \
-             seconds, whose order is fixed.")));
+    // conflicts with -t, and these would otherwise be quietly ignored.
+    for option in ["date_order", "century"] {
+        if matches.contains_id(option) && !matches!(args.action, Action::FromTwelveHour { .. }) {
+            return Err(Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("'--{}' says how '-t/--twelve-hour' reads a date, and there \
+                         is no '-t' here. Every other conversion reads RFC3339 or epoch \
+                         seconds, whose form is fixed.", option.replace('_', "-")))));
+        }
     }
 
     if let Some(value) = matches.get_one::<String>("position") {

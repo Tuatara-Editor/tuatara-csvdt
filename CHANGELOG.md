@@ -6,9 +6,10 @@
   as `2026/01/10 1:30 AM` or `2026-01-10 01:20 p.m.`, to RFC3339 on the
   offset given, or on the zone `-l` uses with `local`. `--date-order mdy`
   or `dmy` reads month-first or day-first dates instead of year-first;
-  every row is read in the one order named. A date in another order, a
-  two-digit year, an hour outside 1 to 12, and a reading the zone skips
-  or repeats are `parse_err`.
+  every row is read in the one order named. `--century 2000` reads a
+  two-digit year as one from 2000 to 2099; without it a two-digit year is
+  `parse_err`, as are a date in another order, an hour outside 1 to 12,
+  and a reading the zone skips or repeats.
 - A `TZ` rule that keeps daylight time all year, such as
   `EST5EDT,0/0,J365/25`, no longer gives standard time for the hours around
   New Year under `-l`; the zone code it comes from (jiff-core) is updated.

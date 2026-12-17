@@ -21,7 +21,7 @@ DATA = b"a,b,c\n2024-06-15T14:00:00Z,1700000000,x\n"
 # wrong rather than the value.
 VALUES = {
     "--insert": "0,after", "--rfc3339": "1", "--utc": "0", "--local": "0",
-    "--offset": "0,+02:00", "--twelve-hour": "0,Z", "--date-order": "mdy", "--split": "0", "--duration": "0",
+    "--offset": "0,+02:00", "--twelve-hour": "0,Z", "--date-order": "mdy", "--century": "2000", "--split": "0", "--duration": "0",
     "--remove": "1", "--arrange": "1", "--trim": "none",
     "--read-delimiter": ",", "--comment": "#", "--print-delimiter": ";",
     "--quote": "always", "--flexible": "keep",
@@ -31,7 +31,7 @@ VALUES = {
     "--lines": "1-2",
 }
 # -i has nothing to place without an action.
-EXTRA = {"--insert": ["-u0"], "--date-order": ["-t1,Z"], "--fill-log": ["-f=fix"]}
+EXTRA = {"--insert": ["-u0"], "--date-order": ["-t1,Z"], "--century": ["-t1,Z"], "--fill-log": ["-f=fix"]}
 ASKED = ("--help", "--version", "--list-options")
 
 

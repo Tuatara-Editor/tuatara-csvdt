@@ -783,7 +783,7 @@ into the binary, where the deprecated single-word names (`EET`, `WET`, `CET`,
 `MET`, `EST5EDT`) are links carrying their geographic zone's full history; an
 older release defined them as rules with no history, so name the geographic
 zone where a result has to be reproduced; `-o/--offset` accepts only offsets a real place uses;
-`-t/--twelve-hour` reads every row in one date order (`--date-order`) and on the one offset or zone named;
+`-t/--twelve-hour` reads every row in one date order (`--date-order`), a two-digit year only in the hundred `--century` names, and on the one offset or zone named;
 `-d/--duration` with one column trusts the row order; `--comment`'s character
 is a reason to quote on the way out, so the output reads back, except under
 `--quote never`, and `nonnumeric` over numeric fields, where dropped rows are

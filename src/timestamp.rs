@@ -443,12 +443,24 @@ pub(crate) enum DateOrder {
     DayMonthYear,
 }
 
-/// Reads VALUE as a date in ORDER and a time on the 12-hour clock, such as
+/// How -t/--twelve-hour reads a date: its order, and the century a two-digit
+/// year is in when --century names one.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DateForm {
+    /// The order of the year, month and day.
+    pub(crate) order: DateOrder,
+    /// The hundreds of a year written with two digits, such as 20 for 2026
+    /// written 26, from --century 2000. None reads only four-digit years.
+    pub(crate) century: Option<i32>,
+}
+
+/// Reads VALUE as a date in FORM and a time on the 12-hour clock, such as
 /// 2026/01/10 1:30 AM, and returns the clock reading on the 24-hour clock
 /// with whether its seconds field said 60, or None.
 ///
 /// What is read, after surrounding whitespace: the date's three fields in
-/// ORDER, four digits of year and one or two each of month and day, with a
+/// FORM's order, the year in four digits, or in two where FORM names a
+/// century, and the month and day in one or two each, with a
 /// separator ('/', '-' or '.') between them, the same one both times; one or
 /// more spaces; the hour,
 /// 1 to 12 in one or two digits, ':' and two digits of minute, optionally
@@ -459,14 +471,14 @@ pub(crate) enum DateOrder {
 /// space (U+202F), which current date formatting libraries put before AM
 /// and PM in English.
 ///
-/// No row is read in an order other than ORDER, even where only one order
+/// No row is read in an order other than FORM's, even where only one order
 /// would fit it: 01/02/2026 is 1 February in some countries and 2 January in
 /// others, and nothing in a file says which. An hour of 0 or of 13 and over is refused rather than read as a 24-hour
 /// one: it means the column is not what the command says, and a value that
 /// disagrees with its own AM or PM is the one to mark.
-pub(crate) fn parse_twelve_hour(value: &str, order: DateOrder) -> Option<(DateTime, bool)> {
+pub(crate) fn parse_twelve_hour(value: &str, form: DateForm) -> Option<(DateTime, bool)> {
     let mut text = value.trim();
-    let (year, month, day) = take_date(&mut text, order)?;
+    let (year, month, day) = take_date(&mut text, form)?;
     let time = text.trim_start_matches(' ');
     if time.len() == text.len() {
         return None;
@@ -514,24 +526,32 @@ pub(crate) fn parse_twelve_hour(value: &str, order: DateOrder) -> Option<(DateTi
     Some((clock, leap))
 }
 
-/// Takes a date in ORDER from the start of TEXT, moving TEXT past it, and
+/// Takes a date in FORM from the start of TEXT, moving TEXT past it, and
 /// returns its year, month and day, or None; see parse_twelve_hour.
-fn take_date(text: &mut &str, order: DateOrder) -> Option<(i32, i32, i32)> {
-    let widths = match order {
-        DateOrder::YearMonthDay => [(4, 4), (1, 2), (1, 2)],
-        DateOrder::MonthDayYear | DateOrder::DayMonthYear => [(1, 2), (1, 2), (4, 4)],
-    };
-    let first = take_digits(text, widths[0].0, widths[0].1)?;
+fn take_date(text: &mut &str, form: DateForm) -> Option<(i32, i32, i32)> {
+    let year_first = form.order == DateOrder::YearMonthDay;
+    let first = if year_first { take_year(text, form.century)? } else { take_digits(text, 1, 2)? };
     let separator = text.chars().next().filter(|c| matches!(c, '/' | '-' | '.'))?;
     *text = &text[1..];
-    let second = take_digits(text, widths[1].0, widths[1].1)?;
+    let second = take_digits(text, 1, 2)?;
     *text = text.strip_prefix(separator)?;
-    let third = take_digits(text, widths[2].0, widths[2].1)?;
-    Some(match order {
+    let third = if year_first { take_digits(text, 1, 2)? } else { take_year(text, form.century)? };
+    Some(match form.order {
         DateOrder::YearMonthDay => (first, second, third),
         DateOrder::MonthDayYear => (third, first, second),
         DateOrder::DayMonthYear => (third, second, first),
     })
+}
+
+/// Takes a year from the start of TEXT: four digits as written, or two with
+/// CENTURY in front where there is one. Three digits are no year either way.
+fn take_year(text: &mut &str, century: Option<i32>) -> Option<i32> {
+    let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+    match (digits, century) {
+        (4, _) => take_digits(text, 4, 4),
+        (2, Some(century)) => Some(century * 100 + take_digits(text, 2, 2)?),
+        _ => None,
+    }
 }
 
 /// Takes the ASCII digits at the start of TEXT, moving TEXT past them, and
