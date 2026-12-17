@@ -416,16 +416,19 @@ pub(crate) fn parse_offset(option: &str, value: &str, also: &str) -> Result<Offs
 /// 2000 to 2099. Taken as a year rather than a century's number, which
 /// would leave 20 and 21 both meaning the 2000s to someone, and refused
 /// unless it is exactly that, so 20 or 2026 is reported rather than read.
+/// A hundred before 1000 is refused too: 0000 is far more often a slip for
+/// 2000 than a century anyone wrote two-digit years in, and would turn 26
+/// into the year 26 without a word.
 pub(crate) fn parse_century(value: &str) -> Result<i32, Box<dyn Error>> {
     let year = match value.len() == 4 && value.bytes().all(|byte| byte.is_ascii_digit()) {
         true => value.parse::<i32>().ok(),
         false => None,
     };
     match year {
-        Some(year) if year % 100 == 0 => Ok(year / 100),
+        Some(year) if year >= 1000 && year % 100 == 0 => Ok(year / 100),
         _ => Err(Box::new(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            format!("'--century' expects the first year of a hundred, like 1900 or 2000, \
+            format!("'--century' expects the first year of a hundred from 1000 on, like 1900 or 2000, \
                      not {}", shown(value))))),
     }
 }

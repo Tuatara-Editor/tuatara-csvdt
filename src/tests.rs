@@ -987,12 +987,10 @@ fn parse_twelve_hour_puts_a_two_digit_year_in_the_century_named() {
     assert_eq!(read("12/31/99 1:30 PM", DateOrder::MonthDayYear, Some(19)), Some(1999));
     assert_eq!(read("31/12/00 1:30 PM", DateOrder::DayMonthYear, Some(20)), Some(2000));
     assert_eq!(read("12/31/2020 1:30 PM", DateOrder::MonthDayYear, Some(19)), Some(2020));
-    assert_eq!(read("12/31/05 1:30 PM", DateOrder::MonthDayYear, Some(0)), Some(5));
     for (value, order, century, why) in [
         ("12/31/99 1:30 PM", DateOrder::MonthDayYear, None, "no century"),
         ("12/31/202 1:30 PM", DateOrder::MonthDayYear, Some(20), "three digits"),
         ("12/31/9 1:30 PM", DateOrder::MonthDayYear, Some(20), "one digit"),
-        ("12/31/00 1:30 PM", DateOrder::MonthDayYear, Some(0), "year zero"),
         ("02/29/23 1:30 PM", DateOrder::MonthDayYear, Some(20), "no 29 February in 2023"),
     ] {
         assert_eq!(read(value, order, century), None, "{value:?} ({why}) was read");
@@ -1003,8 +1001,11 @@ fn parse_twelve_hour_puts_a_two_digit_year_in_the_century_named() {
 fn parse_century_takes_a_whole_hundred_in_four_digits_only() {
     assert_eq!(parse_century("2000").unwrap(), 20);
     assert_eq!(parse_century("1900").unwrap(), 19);
-    assert_eq!(parse_century("0000").unwrap(), 0);
-    for given in ["20", "21", "2026", "200", "20000", " 2000", "2000 ", "+200", "", "2\u{0660}00"] {
+    assert_eq!(parse_century("1000").unwrap(), 10);
+    assert_eq!(parse_century("9900").unwrap(), 99);
+    // A hundred before 1000 is far more often a typo for 2000 than a year
+    // anyone wrote in two digits, and would give 0026 for 26 without a word.
+    for given in ["0000", "0100", "0900", "20", "21", "2026", "200", "20000", " 2000", "2000 ", "+200", "", "2\u{0660}00"] {
         assert!(parse_century(given).is_err(), "{given:?} was accepted");
     }
 }
