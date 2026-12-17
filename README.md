@@ -887,8 +887,17 @@ csvdt is built on, and checked against, the work of others.
   and the manual page.
 - [iana-time-zone](https://github.com/strawlab/iana-time-zone): finding the
   host's own zone name.
-- Python's `csv` and `datetime` modules: the second implementation that
-  `checks/` holds csvdt against.
+- [anstream](https://github.com/rust-cli/anstyle): writing csvdt's own
+  messages to the terminal the way clap writes its.
+- [libc](https://github.com/rust-lang/libc) and
+  [windows-sys](https://github.com/microsoft/windows-rs): the operating
+  system calls the standard library does not name, such as opening a file
+  without moving its access time.
+- The [Rust](https://www.rust-lang.org/) standard library, compiled into
+  every binary.
+- Python's `csv`, `datetime` and `zoneinfo` modules: the second
+  implementation that `checks/` holds csvdt against, `zoneinfo` for the zone
+  rules of `-l/--local` and `-t/--twelve-hour` with `local`.
 
 ## License
 
