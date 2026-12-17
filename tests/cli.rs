@@ -6311,8 +6311,8 @@ fn rfc3339_reports_epoch_milliseconds_rather_than_answering_with_a_useless_year(
         .unwrap();
     let said = String::from_utf8(said.stderr).unwrap().split_whitespace().collect::<Vec<_>>().join(" ");
     let last_heading = help.lines()
-        .filter(|line| !line.is_empty() && line.chars().all(|c| c.is_ascii_uppercase() || c == ' '))
-        .last()
+        .rev()
+        .find(|line| !line.is_empty() && line.chars().all(|c| c.is_ascii_uppercase() || c == ' '))
         .unwrap();
     if said.contains("'--help' ends with") {
         assert!(said.contains(&format!("'--help' ends with {last_heading}.")),
@@ -9925,7 +9925,7 @@ fn twelve_hour_refuses_an_offset_no_place_uses() {
         .assert()
         .failure()
         .code(100)
-        .stderr(predicate::str::contains("'--twelve-hour' target +15:00 is not a real UTC offset"));
+        .stderr(predicate::str::contains("'--twelve-hour' offset +15:00 is not a real UTC offset"));
 }
 
 /// The message names the word as well as the offsets, since a misspelt
@@ -10172,4 +10172,22 @@ fn a_tz_path_that_is_not_a_regular_file_is_refused_without_being_opened() {
     writer.join().unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(!let_through, "csvdt opened the fifo TZ named");
+}
+
+/// -o's offset is where a timestamp goes, -t's the clock it was read from,
+/// and each message says which; a malformed one quotes what it was given,
+/// so -t1,+1:00 and -t1, read differently in a log.
+#[test]
+fn offset_messages_name_the_offset_for_what_it_is_and_quote_a_malformed_one() {
+    let refused = |args: &[&str]| {
+        let done = csvdt().args(args).write_stdin("x\n").output().unwrap();
+        assert_eq!(done.status.code(), Some(100), "{args:?}");
+        String::from_utf8(done.stderr).unwrap()
+    };
+    assert!(refused(&["-o0,+15:00"]).contains("'--offset' target +15:00 is not a real UTC offset"));
+    let clock = refused(&["-t0,+15:00"]);
+    assert!(clock.contains("'--twelve-hour' offset +15:00 is not a real UTC offset"), "{clock}");
+    assert!(refused(&["-o0,+1:00"]).contains("like +02:00, -0600, or Z, but got \"+1:00\""));
+    assert!(refused(&["-t0,+1:00"]).contains("or the word local, but got \"+1:00\""));
+    assert!(refused(&["-t0,"]).contains("or the word local, but got \"\""));
 }

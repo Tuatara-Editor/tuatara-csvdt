@@ -827,20 +827,20 @@ fn record_to_local_accepts_offset_missing_a_colon() {
 #[test]
 fn parse_offset_accepts_colon_no_colon_and_z() {
     let texas = offset(-6 * 3600);
-    assert_eq!(parse_offset("--offset", "-06:00", "").unwrap(), texas);
-    assert_eq!(parse_offset("--offset", "-0600", "").unwrap(), texas);
-    assert_eq!(parse_offset("--offset", "z", "").unwrap(), Offset::UTC);
-    assert_eq!(parse_offset("--offset", "Z", "").unwrap(), Offset::UTC);
+    assert_eq!(parse_offset("-06:00", &OFFSET_TARGET).unwrap(), texas);
+    assert_eq!(parse_offset("-0600", &OFFSET_TARGET).unwrap(), texas);
+    assert_eq!(parse_offset("z", &OFFSET_TARGET).unwrap(), Offset::UTC);
+    assert_eq!(parse_offset("Z", &OFFSET_TARGET).unwrap(), Offset::UTC);
     assert_eq!(
-        parse_offset("--offset", "+0200", "").unwrap(),
+        parse_offset("+0200", &OFFSET_TARGET).unwrap(),
         offset(2 * 3600)
     );
 }
 
 #[test]
 fn parse_offset_rejects_garbage() {
-    assert!(parse_offset("--offset", "banana", "").is_err());
-    assert!(parse_offset("--offset", "", "").is_err());
+    assert!(parse_offset("banana", &OFFSET_TARGET).is_err());
+    assert!(parse_offset("", &OFFSET_TARGET).is_err());
 }
 
 /// An offset is taken by its shape alone. Glued onto a timestamp and read
@@ -852,10 +852,10 @@ fn parse_offset_takes_nothing_but_an_offset() {
         ".5Z", ".123+02:00", "+01:00 ", " +01:00", "+1:00", "+01:0", "+01:60", "+24:00",
         "+01::00", "01:00", "ZZ", "+0é:00", "+01:00:00",
     ] {
-        assert!(parse_offset("--offset", given, "").is_err(), "{given:?} was accepted");
+        assert!(parse_offset(given, &OFFSET_TARGET).is_err(), "{given:?} was accepted");
     }
-    assert_eq!(parse_offset("--offset", "-00:00", "").unwrap(), Offset::UTC);
-    assert_eq!(parse_offset("--offset", "+05:45", "").unwrap(), offset(5 * 3600 + 45 * 60));
+    assert_eq!(parse_offset("-00:00", &OFFSET_TARGET).unwrap(), Offset::UTC);
+    assert_eq!(parse_offset("+05:45", &OFFSET_TARGET).unwrap(), offset(5 * 3600 + 45 * 60));
 }
 
 // ---- parse_twelve_hour and TakenOn ----------------------------------------

@@ -348,30 +348,46 @@ pub(crate) const MIN_TARGET_OFFSET_SECONDS: i32 = -12 * 3600;
 /// The highest of that range.
 pub(crate) const MAX_TARGET_OFFSET_SECONDS: i32 = 14 * 3600;
 
-/// Parses a standalone UTC offset for OPTION, -o/--offset or -t/--twelve-hour:
-/// Z in either case, or a
-/// sign, two digits of hours and two of minutes with or without a colon
-/// between them ("+02:00", "-0600"), which is the offset a timestamp carries,
-/// with the "+HHMM" leniency the reader allows. Nothing else is taken, not
-/// even surrounding blanks: an offset is read by its shape here rather than
-/// glued onto a timestamp and parsed with it, which let ".5Z" through as a
-/// fraction of a second followed by Z.
+/// An option that takes a UTC offset, as its messages name it.
+pub(crate) struct OffsetOption {
+    /// The option's long name, with its dashes.
+    pub(crate) name: &'static str,
+    /// What the offset is to the option: where -o puts a timestamp, the
+    /// clock -t's readings were taken on.
+    pub(crate) noun: &'static str,
+    /// Anything else the option takes in place of an offset, as the message
+    /// for a malformed value ends; empty when there is nothing else.
+    pub(crate) also: &'static str,
+}
+
+/// -o/--offset's offset, the one a timestamp is moved to.
+pub(crate) const OFFSET_TARGET: OffsetOption = OffsetOption { name: "--offset", noun: "target", also: "" };
+/// -t/--twelve-hour's offset, the one its readings were taken on.
+pub(crate) const TWELVE_HOUR_OFFSET: OffsetOption =
+    OffsetOption { name: "--twelve-hour", noun: "offset", also: ", or the word local" };
+
+/// Parses a standalone UTC offset for OPTION: Z in either case, or a sign,
+/// two digits of hours and two of minutes with or without a colon between
+/// them ("+02:00", "-0600"), which is the offset a timestamp carries, with
+/// the "+HHMM" leniency the reader allows. Nothing else is taken, not even
+/// surrounding blanks: an offset is read by its shape here rather than glued
+/// onto a timestamp and parsed with it, which let ".5Z" through as a fraction
+/// of a second followed by Z.
 ///
 /// Offsets outside the range real places use are rejected. A timestamp may
 /// carry anything up to +/-23:59, so without this a typo like "+15:00" for
 /// "+05:00" would be honoured and produce a plausible-looking timestamp
-/// carrying an offset that cannot exist, exactly the sort of quiet error
-/// this tool otherwise goes out of its way not to make. Only the target
-/// that was asked for is checked; offsets found in the data are left alone, since
-/// those are the input's business rather than a mistake in the command.
-///
-/// ALSO names anything else OPTION takes in place of an offset, for the
-/// message a malformed value gets; it is empty when there is nothing else.
-pub(crate) fn parse_offset(option: &str, value: &str, also: &str) -> Result<Offset, Box<dyn Error>> {
+/// carrying an offset that cannot exist, exactly the sort of quiet error this
+/// tool otherwise goes out of its way not to make. Only the offset the command
+/// gives is checked; offsets found in the data are left alone, since those are
+/// the input's business rather than a mistake in the command.
+pub(crate) fn parse_offset(value: &str, option: &OffsetOption) -> Result<Offset, Box<dyn Error>> {
+    let OffsetOption { name, noun, also } = option;
     let malformed = || -> Box<dyn Error> {
         Box::new(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            format!("'{option}' expects a UTC offset like +02:00, -0600, or Z{also}")))
+            format!("'{name}' expects a UTC offset like +02:00, -0600, or Z{also}, but got \"{}\"",
+                    shown(value))))
     };
 
     let seconds = match value {
@@ -404,7 +420,7 @@ pub(crate) fn parse_offset(option: &str, value: &str, also: &str) -> Result<Offs
     if !(MIN_TARGET_OFFSET_SECONDS..=MAX_TARGET_OFFSET_SECONDS).contains(&seconds) {
         return Err(Box::new(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            format!("'{option}' target {} is not a real UTC offset; \
+            format!("'{name}' {noun} {} is not a real UTC offset; \
                      they run from -12:00 to +14:00", shown(value)))));
     }
 
@@ -429,7 +445,7 @@ pub(crate) fn parse_century(value: &str) -> Result<i32, Box<dyn Error>> {
         _ => Err(Box::new(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             format!("'--century' expects the first year of a hundred from 1000 on, like 1900 or 2000, \
-                     not {}", shown(value))))),
+                     but got \"{}\"", shown(value))))),
     }
 }
 
@@ -440,7 +456,7 @@ pub(crate) fn parse_century(value: &str) -> Result<i32, Box<dyn Error>> {
 pub(crate) fn parse_clock(value: &str) -> Result<TakenOn, Box<dyn Error>> {
     match value.eq_ignore_ascii_case("local") {
         true => Ok(TakenOn::Zone(local_timezone()?)),
-        false => Ok(TakenOn::Offset(parse_offset("--twelve-hour", value, ", or the word local")?)),
+        false => Ok(TakenOn::Offset(parse_offset(value, &TWELVE_HOUR_OFFSET)?)),
     }
 }
 
@@ -1409,7 +1425,7 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
                 "'--offset' expects <column>,<offset>, e.g. -o1,-06:00"))
         })?;
         args.selected_column = parse_column("--offset", column_word)?;
-        args.action = Action::ToOffset(parse_offset("--offset", offset_word, "")?);
+        args.action = Action::ToOffset(parse_offset(offset_word, &OFFSET_TARGET)?);
     }
 
     if let Some(value) = matches.get_one::<String>("action_twelve_hour") {
