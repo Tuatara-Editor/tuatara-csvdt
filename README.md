@@ -115,10 +115,10 @@ put it in a directory on `PATH`.
 
 The binaries contain third-party crates and the Rust standard library, whose
 licences require their notice to go with the binary. Their texts are in
-`THIRD-PARTY-LICENSES.txt` on the same
-release page (one `THIRD-PARTY-LICENSES-<target>.txt` per platform when the
-platforms use different crates, named by the same target triple as the
-binary). Keep the file with the binary if you pass the binary on.
+`THIRD-PARTY-LICENSES.txt` on the same release page (one
+`THIRD-PARTY-LICENSES-<target>.txt` per platform when the platforms use
+different crates or standard library notices, named by the same target triple as
+the binary). Keep the file with the binary if you pass the binary on.
 
 ### The manual page, from any install
 
@@ -495,10 +495,11 @@ time zone rules, so the bundled database version cannot affect them. `-l/--local
 does use it, and takes the zone from `TZ`, or the system's configured zone when
 `TZ` is unset.
 
-That makes `-l` the only conversion here whose output isn't settled by the input
-alone. The record already carries its offset (csvdt refuses an RFC3339
-timestamp without one), so `-u` and `-o` are arithmetic on a fact the file contains, and give the
-same result on any machine from any build:
+That makes `-l`, and `-t/--twelve-hour` with `local`, the conversions here whose
+output isn't settled by the input alone. The record already carries its offset
+(csvdt refuses an RFC3339 timestamp without one), so `-u` and `-o` are
+arithmetic on a fact the file contains, and give the same result on any machine
+from any build:
 
 ```bash
 $ for z in UTC Asia/Tokyo America/Chicago; do TZ=$z csvdt -H -p -u0 log.csv | md5sum; done
@@ -781,19 +782,20 @@ an offset that is not a whole number of minutes) writes `parse_err` rather than
 a value nothing can read back; `-l/--local` uses the time zone data compiled
 into the binary, where the deprecated single-word names (`EET`, `WET`, `CET`,
 `MET`, `EST5EDT`) are links carrying their geographic zone's full history; an
-older release defined them as rules with no history, so name the geographic
-zone where a result has to be reproduced; `-o/--offset` accepts only offsets a real place uses;
-`-t/--twelve-hour` reads every row in one date order (`--date-order`), a two-digit year only in the hundred `--century` names, and on the one offset or zone named;
-`-d/--duration` with one column trusts the row order; `--comment`'s character
-is a reason to quote on the way out, so the output reads back, except under
-`--quote never`, and `nonnumeric` over numeric fields, where dropped rows are
-counted instead (see above); `--flexible`'s two filling modes are the only
-options that add data; rows are processed one at a time, so nothing needing
-the whole file first is possible: memory follows the widest single record, not
-the file, which matters exactly when an unclosed quote makes the rest of the
-file one record; and a CR-only file (classic Mac line endings) loses every row
-after its first comment line to `--comment`, since only `\n` ends a comment.
-Convert the line endings first.
+older release defined them as rules with no history, so name the geographic zone
+where a result has to be reproduced; `-o/--offset` accepts only offsets a real
+place uses; `-t/--twelve-hour` reads every row in one date order
+(`--date-order`), a two-digit year only in the hundred `--century` names, and on
+the one offset or zone named; `-d/--duration` with one column trusts the row
+order; `--comment`'s character is a reason to quote on the way out, so the
+output reads back, except under `--quote never`, and `nonnumeric` over numeric
+fields, where dropped rows are counted instead (see above); `--flexible`'s two
+filling modes are the only options that add data; rows are processed one at a
+time, so nothing needing the whole file first is possible: memory follows the
+widest single record, not the file, which matters exactly when an unclosed quote
+makes the rest of the file one record; and a CR-only file (classic Mac line
+endings) loses every row after its first comment line to `--comment`, since only
+`\n` ends a comment. Convert the line endings first.
 
 Output is not sanitised. A field is written as it was read, so a control
 character or a terminal escape sequence in the input reaches the output and
@@ -906,13 +908,13 @@ csvdt is built on, and checked against, the work of others.
 GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
 
 The prebuilt binaries also contain third-party crates and the Rust standard
-library under their own licences (MIT, Apache-2.0, Unlicense, Boost and
-others). Their texts, with the standard library's notice from the toolchain
-that built each binary, are published with
-the binaries as `THIRD-PARTY-LICENSES.txt`, or one file per platform; see
-[Prebuilt binary](#prebuilt-binary-any-linux-macos-windows). The Fedora
-package installs a list of them as `LICENSE.dependencies`. The file is made by
+library under their own licences (MIT, Apache-2.0, Unlicense, Boost and others).
+Their texts, with the standard library's notice from the toolchain that built
+each binary, are published with the binaries as `THIRD-PARTY-LICENSES.txt`, or
+one file per platform; see [Prebuilt
+binary](#prebuilt-binary-any-linux-macos-windows). The Fedora package installs a
+list of them as `LICENSE.dependencies`. The file is made by
 [`.github/scripts/third-party-licences.py`](.github/scripts/third-party-licences.py)
 from the locked dependency set. To get it for a target yourself, run
-`.github/scripts/third-party-licences.py x86_64-unknown-linux-musl out.txt`
-in a checkout.
+`.github/scripts/third-party-licences.py x86_64-unknown-linux-musl out.txt` in a
+checkout.

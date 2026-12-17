@@ -355,7 +355,7 @@ jobs:
 
   # checks/run-checks.sh says in its own header that it is meant to be run
   # before a release rather than on every commit. This job runs it, so the
-  # eighteen differential checks (a second implementation of the timestamp,
+  # nineteen differential checks (a second implementation of the timestamp,
   # duration and column behaviour, the README's worked examples, and three
   # Emacs ones) are run for every release and not only by hand.
   #
@@ -684,7 +684,7 @@ jobs:
           | \`csvdt-x86_64-apple-darwin\` | macOS Intel |
           | \`csvdt-x86_64-pc-windows-msvc.exe\` | Windows x86-64 |
 
-          \`THIRD-PARTY-LICENSES.txt\` holds the licence texts of the crates and the Rust standard library compiled into the binaries, as the licences require (one \`THIRD-PARTY-LICENSES-<target>.txt\` per platform when the platforms use different crates). Keep it with the binary if you pass the binary on.
+          \`THIRD-PARTY-LICENSES.txt\` holds the licence texts of the crates and the Rust standard library compiled into the binaries, as the licences require (one \`THIRD-PARTY-LICENSES-<target>.txt\` per platform when the platforms use different crates or standard library notices). Keep it with the binary if you pass the binary on.
 
           Verify a download against \`SHA256SUMS\` before use, then install it under the name it is invoked by. The assets carry a target triple because this page holds every platform, but the command is \`csvdt\` -- what the documentation and the Emacs front end both call it:
 

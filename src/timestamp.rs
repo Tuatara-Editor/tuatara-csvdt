@@ -459,23 +459,22 @@ pub(crate) struct DateForm {
 /// with whether its seconds field said 60, or None.
 ///
 /// What is read, after surrounding whitespace: the date's three fields in
-/// FORM's order, the year in four digits, or in two where FORM names a
-/// century, and the month and day in one or two each, with a
-/// separator ('/', '-' or '.') between them, the same one both times; one or
-/// more spaces; the hour,
-/// 1 to 12 in one or two digits, ':' and two digits of minute, optionally
-/// ':' and two of second, and after those a '.' and one to nine digits of
-/// fraction. Then AM or PM, in either case and with or without a full stop
-/// after each letter (am, A.M., p.m), straight after the time or after one
-/// space. That space may be a no-break space (U+00A0) or a narrow no-break
-/// space (U+202F), which current date formatting libraries put before AM
-/// and PM in English.
+/// FORM's order, the year in four digits, or in two where FORM names a century,
+/// and the month and day in one or two each, with a separator ('/', '-' or '.')
+/// between them, the same one both times; one or more spaces; the hour, 1 to 12
+/// in one or two digits, ':' and two digits of minute, optionally ':' and two
+/// of second, and after those a '.' and one to nine digits of fraction. Then AM
+/// or PM, in either case and with or without a full stop after each letter (am,
+/// A.M., p.m), straight after the time or after one space. That space may be a
+/// no-break space (U+00A0) or a narrow no-break space (U+202F), which current
+/// date formatting libraries put before AM and PM in English.
 ///
 /// No row is read in an order other than FORM's, even where only one order
 /// would fit it: 01/02/2026 is 1 February in some countries and 2 January in
-/// others, and nothing in a file says which. An hour of 0 or of 13 and over is refused rather than read as a 24-hour
-/// one: it means the column is not what the command says, and a value that
-/// disagrees with its own AM or PM is the one to mark.
+/// others, and nothing in a file says which. An hour of 0 or of 13 and over is
+/// refused rather than read as a 24-hour one: it means the column is not what
+/// the command says, and a value that disagrees with its own AM or PM is the
+/// one to mark.
 pub(crate) fn parse_twelve_hour(value: &str, form: DateForm) -> Option<(DateTime, bool)> {
     let mut text = value.trim();
     let (year, month, day) = take_date(&mut text, form)?;
