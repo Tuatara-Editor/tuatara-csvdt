@@ -1,0 +1,5 @@
+# What GitHub counts as the project's languages. The differential checks,
+# which hold csvdt against Python's own libraries, and the scripts the CI
+# runs are not part of the program, so they are left out of the counts.
+engine/checks/** linguist-detectable=false
+.github/scripts/** linguist-detectable=false
