@@ -927,7 +927,7 @@ csvdt is built on, and checked against, the work of others.
   every binary.
 - Python's `csv`, `datetime` and `zoneinfo` modules: the second
   implementation that `checks/` holds csvdt against, `zoneinfo` for the zone
-  rules of `-l/--local` and `-t/--twelve-hour` with `local`.
+  rules of `-l/--local` and of `-t/--twelve-hour` on a zone.
 
 ## License
 

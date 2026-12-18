@@ -28,7 +28,8 @@
 .B TZ
 The zone
 .B \-l/\-\-local
-converts into. Unset, the system's configured zone is used.
+converts into when the command names none after the comma; with one named,
+TZ is not read. Unset, the system's configured zone is used.
 .IP
 A value holding POSIX rules rather than a zone name is honoured on every
 platform; the path of a zone file only on Unix, as the option says. A
@@ -39,7 +40,7 @@ to UTC would report a plausible timestamp for a zone nobody asked for.
 .B \-t/\-\-twelve\-hour
 with
 .B local
-reads it the same way; no other conversion does.
+as either clock reads it the same way; no other conversion does.
 .BR \-u ,
 .BR \-o ,
 .BR \-d ,

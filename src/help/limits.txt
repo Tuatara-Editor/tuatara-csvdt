@@ -304,9 +304,9 @@ with its own, and so does one whose two-digit years cross a
 century's turn: --century names one hundred for every row. The
 value has no offset of its own, so every row is read as taken on
 the one clock the command names; a file whose rows came from
-several places needs each group converted with its own. With
-local, a reading in the hour a zone skips or repeats is
-parse_err rather than placed by a guess an hour either way.
+several places needs each group converted with its own. Read on
+a zone, a reading in the hour it skips or repeats is parse_err
+rather than placed by a guess an hour either way.
 
 --flexible's FILLING MODES ARE THE ONLY OPTIONS THAT ADD DATA
 Everything else here converts, moves or drops what was already
