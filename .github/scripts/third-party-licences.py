@@ -26,6 +26,11 @@ notice is written as text, then the text of every licence and exception its
 in-tree section names.  The out-of-tree section carries its dependencies'
 texts itself.  A licence named with no text stops the run, as for a crate.
 
+A target ending in -musl links musl's C library into the binary as well, and
+the toolchain carries no notice for it: the file then ends with musl's own
+COPYRIGHT, kept beside this script (musl-COPYRIGHT, from musl 1.2.5, the
+version Rust's musl targets bundle).
+
 For each crate the file gives the name, version, licence expression and the
 full text of every licence file the crate ships (LICENSE*, COPYING*,
 UNLICENSE*, NOTICE*, and the file named by `license-file`), read from the
@@ -269,6 +274,24 @@ def rust_std_section(directory):
             + "".join(texts))
 
 
+MUSL_COPYRIGHT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "musl-COPYRIGHT")
+
+
+def musl_section(path=MUSL_COPYRIGHT):
+    """musl's part of the output for a -musl target: its COPYRIGHT, read from
+    PATH, under a "Licence: MIT" line as a crate's is.  Raises ValueError where
+    the file cannot be read or does not hold the MIT text."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"musl: cannot read its COPYRIGHT: {error}")
+    if not re.search(LICENCES["MIT"][1], text, re.IGNORECASE):
+        raise ValueError("musl: its COPYRIGHT does not hold the MIT text")
+    return (f"{'=' * 72}\nmusl, the C library linked into the static Linux binary\n"
+            f"Licence: MIT\n\n--- COPYRIGHT ---\n\n{text.rstrip()}\n")
+
+
 def metadata_for(target, manifest_path):
     """`cargo metadata` output for TARGET, from the locked dependency set."""
     result = subprocess.run(
@@ -292,6 +315,8 @@ def main(argv):
         text = render(packages)
         if args.rust_std:
             text += "\n" + rust_std_section(args.rust_std)
+        if args.target.endswith("-musl"):
+            text += "\n" + musl_section()
     except ValueError as error:
         print(f"Licence texts are missing for {args.target}:\n{error}",
               file=sys.stderr)

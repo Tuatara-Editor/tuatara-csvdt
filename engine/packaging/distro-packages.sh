@@ -6,7 +6,7 @@
 # Tuatara's tools/distro-packages.sh makes Tuatara's. Each holds the program
 # as /usr/bin/csvdt, its manual page, written by the program itself (csvdt
 # --generate-man), and in /usr/share/licenses/csvdt/ csvdt's licence and the
-# licence texts of the crates and the Rust standard library compiled into it.
+# licence texts of the crates, the Rust standard library and musl compiled into it.
 # Each is made by its system's own tool (rpmbuild, dpkg-deb, makepkg) in a
 # container of the image Tuatara pins in its tools/containers.sh, read from
 # the Tuatara source tree tools/tuatara-source.sh finds; the containers are
@@ -122,7 +122,7 @@ between rows or between two columns of one row. Time zone rules come from
 the IANA database compiled into the binary, so the same TZ gives the same
 answer wherever it runs; csvdt --version names the release built in."
 # csvdt's licence, then each licence expression of the licence texts (a crate's
-# "Licence:" line, and the standard library's MIT OR Apache-2.0), a choice of
+# or musl's "Licence:" line, and the standard library's MIT OR Apache-2.0), a choice of
 # licences with its terms in order and kept in parentheses
 licences=()
 while IFS= read -r expression; do
@@ -207,7 +207,7 @@ ubuntu() {
   # the note on standard input, whatever it holds
   podman exec -i "$container" sh -c "mkdir -p $deb/DEBIAN $deb/usr/share/doc/csvdt &&
     { cat $deb/usr/share/licenses/csvdt/LICENSE; echo; cat; } > $deb/usr/share/doc/csvdt/copyright" \
-    <<<"The licences of the crates and the Rust standard library compiled into csvdt are in
+    <<<"The licences of the crates, the Rust standard library and musl compiled into csvdt are in
 /usr/share/licenses/csvdt/THIRD-PARTY-LICENSES.txt."
   podman exec -i "$container" sh -c "cat > $deb/DEBIAN/control" <<EOF
 Package: csvdt

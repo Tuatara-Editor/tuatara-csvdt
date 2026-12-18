@@ -793,7 +793,7 @@ jobs:
           sudo pacman -U ${arch}            # Arch
           \`\`\`
 
-          \`THIRD-PARTY-LICENSES.txt\` holds the licence texts of the crates and the Rust standard library compiled into the binaries, as the licences require (one \`THIRD-PARTY-LICENSES-<target>.txt\` per platform when the platforms use different crates or standard library notices). Keep it with the binary if you pass the binary on.
+          \`THIRD-PARTY-LICENSES.txt\` holds the licence texts of the crates and the Rust standard library compiled into the binaries, and of musl, the C library of the static Linux ones, as the licences require (one \`THIRD-PARTY-LICENSES-<target>.txt\` per platform when the platforms use different crates or standard library notices). Keep it with the binary if you pass the binary on.
 
           Verify a download against \`SHA256SUMS\` before use, then install it under the name it is invoked by. The assets carry a target triple because this page holds every platform, but the command is \`csvdt\` -- what the documentation and the Tuatara package call it:
 

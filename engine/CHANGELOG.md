@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.2
 
 - The Emacs front end now lives in its own repository,
   https://github.com/YardQuit/emacs-csvdt, and the emacs-csvdt RPM is no
@@ -15,6 +15,8 @@
   rebuilt monthly. The separate `rpm-release` release and the RPM built in
   Fedora from the spec are no longer made.
 - A static Linux binary for aarch64, `csvdt-aarch64-unknown-linux-musl`.
+- The licence texts of the static Linux binaries and the packages now hold
+  musl's, the C library linked into them.
 
 ## 1.4.1
 

@@ -33,8 +33,8 @@ For Ubuntu or Debian, the same with the `.deb` and
 `.pkg.tar.zst` and `sudo pacman -U csvdt-1.4.2-1-x86_64.pkg.tar.zst`.
 
 That is the whole install: `/usr/bin/csvdt`, and `man csvdt` works. The
-licence texts of csvdt and of the crates and the Rust standard library built
-into it are in `/usr/share/licenses/csvdt/`.
+licence texts of csvdt and of the crates, the Rust standard library and musl
+built into it are in `/usr/share/licenses/csvdt/`.
 
 Each package holds the static Linux binary below, the same file, so the three
 behave alike and need nothing else from the system. They are made by
@@ -112,12 +112,13 @@ current build of that same version.
 rather than `sha256sum`. On Windows, rename the download to `csvdt.exe` and
 put it in a directory on `PATH`.
 
-The binaries contain third-party crates and the Rust standard library, whose
-licences require their notice to go with the binary. Their texts are in
-`THIRD-PARTY-LICENSES.txt` on the same release page (one
-`THIRD-PARTY-LICENSES-<target>.txt` per platform when the platforms use
-different crates or standard library notices, named by the same target triple as
-the binary). Keep the file with the binary if you pass the binary on.
+The binaries contain third-party crates and the Rust standard library, and the
+static Linux ones the musl C library, whose licences require their notice to
+go with the binary. Their texts are in `THIRD-PARTY-LICENSES.txt` on the same
+release page (one `THIRD-PARTY-LICENSES-<target>.txt` per platform when the
+platforms use different crates or standard library notices, named by the same
+target triple as the binary). Keep the file with the binary if you pass the
+binary on.
 
 ### The manual page, from any install
 
@@ -172,17 +173,17 @@ page is generated rather than kept by hand. One text, three depths.
 
 ```bash
 $ csvdt --version
-csvdt 1.4.1 (IANA tzdata 2026f)                       # built from source
+csvdt 1.4.2 (IANA tzdata 2026f)                       # built from source
 
 $ csvdt --version
-csvdt 1.4.1+2026.09.abc1234 (IANA tzdata 2026f)       # a published build
+csvdt 1.4.2+2026.09.abc1234 (IANA tzdata 2026f)       # a published build
 ```
 
 Reading that string:
 
 | part | meaning |
 | --- | --- |
-| `1.4.1` | the program version |
+| `1.4.2` | the program version |
 | `+2026.09.abc1234` | build metadata: the year and month it was built, and the commit it was built from. Only a published build carries it; one built from source has nothing to identify but itself |
 | `IANA tzdata 2026f` | the time zone database compiled into this binary, which determines every `-l/--local` result |
 
@@ -190,8 +191,8 @@ The `+` part is semver build metadata, not a release. A scheduled rebuild
 changes only the bundled time zone database or the compiler, never the program,
 so the version stays put and the metadata distinguishes the build. Together
 with the database name it is also the archive tag that build was kept under:
-`1.4.1+2026.09.abc1234` with `tzdata 2026f` is the release
-`1.4.1-2026.09.abc1234-tzdata2026f`.
+`1.4.2+2026.09.abc1234` with `tzdata 2026f` is the release
+`1.4.2-2026.09.abc1234-tzdata2026f`.
 
 ## Am I up to date?
 
@@ -234,12 +235,12 @@ its own.
 That means the version number alone does not identify a binary, and three
 kinds of release exist so that something does:
 
-- **`1.4.1`**: the version's own release. Source tarball, plus the binaries
+- **`1.4.2`**: the version's own release. Source tarball, plus the binaries
   and packages that version was published with, written once and never
   replaced. This is the release GitHub designates "Latest".
 - **`release`**: the current build of the newest version, binaries and
   packages, replaced in place. Use it for downloads and scripts.
-- **`1.4.1-2026.09.abc1234-tzdata2026f`**: every distinct build, kept
+- **`1.4.2-2026.09.abc1234-tzdata2026f`**: every distinct build, kept
   permanently and never replaced: the binaries for every platform and the
   packages made from the same build. The tag names the version, the commit
   and the time zone database, so it can be quoted in a report and read back
@@ -860,7 +861,7 @@ README, the package's README and its manual, which name the packages' files and
 are checked by nobody: missed, they go on naming the previous release.
 
 ```bash
-engine/packaging/set-version.sh 1.4.1
+engine/packaging/set-version.sh 1.4.2
 ```
 
 It sets all of them, moves CHANGELOG.md's `## Unreleased` heading to the new
@@ -923,6 +924,8 @@ csvdt is built on, and checked against, the work of others.
   without moving its access time.
 - The [Rust](https://www.rust-lang.org/) standard library, compiled into
   every binary.
+- [musl](https://musl.libc.org/): the C library linked into the static Linux
+  binaries.
 - Python's `csv`, `datetime` and `zoneinfo` modules: the second
   implementation that `checks/` holds csvdt against, `zoneinfo` for the zone
   rules of `-l/--local` and of `-t/--twelve-hour` on a zone.
@@ -932,10 +935,10 @@ csvdt is built on, and checked against, the work of others.
 GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
 
 The prebuilt binaries also contain third-party crates and the Rust standard
-library under their own licences (MIT, Apache-2.0, Unlicense, Boost and others).
-Their texts, with the standard library's notice from the toolchain that built
-each binary, are published with the binaries as `THIRD-PARTY-LICENSES.txt`, or
-one file per platform; see [Prebuilt
+library under their own licences (MIT, Apache-2.0, Unlicense, Boost and others),
+and the static Linux ones musl (MIT). Their texts, with the standard library's
+notice from the toolchain that built each binary, are published with the
+binaries as `THIRD-PARTY-LICENSES.txt`, or one file per platform; see [Prebuilt
 binary](#prebuilt-binary-any-linux-macos-windows). The packages install the
 same file in `/usr/share/licenses/csvdt/`. The file is made by
 [`.github/scripts/third-party-licences.py`](../.github/scripts/third-party-licences.py)

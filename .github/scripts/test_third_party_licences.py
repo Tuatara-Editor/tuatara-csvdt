@@ -305,5 +305,28 @@ class RustStdTest(unittest.TestCase):
         self.assertIn("no in-tree section", str(caught.exception))
 
 
+
+class MuslTest(unittest.TestCase):
+    def test_the_copyright_kept_here_is_given_as_mit(self):
+        text = licences.musl_section()
+        self.assertIn("Licence: MIT\n", text)
+        self.assertIn("Copyright \u00a9 2005-2020 Rich Felker, et al.", text)
+
+    def test_a_missing_copyright_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ValueError) as caught:
+                licences.musl_section(os.path.join(root, "COPYRIGHT"))
+        self.assertIn("cannot read its COPYRIGHT", str(caught.exception))
+
+    def test_a_copyright_without_the_mit_text_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "COPYRIGHT")
+            with open(path, "w") as handle:
+                handle.write("All rights reserved.\n")
+            with self.assertRaises(ValueError) as caught:
+                licences.musl_section(path)
+        self.assertIn("does not hold the MIT text", str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

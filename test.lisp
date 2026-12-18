@@ -669,7 +669,9 @@ line total."
       (tuatara.buffer:kill-buffer b))))
 
 (define-test (csvdt csvdt-take-in-conses-little)
-  ;; the output reaches *csvdt output* as csvdt wrote it, never made a string on the editor's thread
+  ;; the output reaches *csvdt output* as csvdt wrote it, never made a string on the editor's thread:
+  ;; a string costs 4 octets a character at least. Below a size Tuatara copies a rope put in into an
+  ;; edit, some 2 octets an octet (DELETE-SPANS); above it the rope is spliced and nothing is copied.
   (with-csvdt ()
     ;; once before, for what entering the mode costs only the first time
     (csvdt-test-take-in-consed 100)
@@ -677,8 +679,8 @@ line total."
       (multiple-value-bind (large large-lines) (csvdt-test-take-in-consed 80000)
         (is = 20001 small-lines)
         (is = 80001 large-lines)
-        (true (< small 1.8) "~,3f octets consed per octet of output, 20,000 rows" small)
-        (true (< large 1.8) "~,3f octets consed per octet of output, 80,000 rows" large)))))
+        (true (< small 3) "~,3f octets consed per octet of output, 20,000 rows" small)
+        (true (< large 3) "~,3f octets consed per octet of output, 80,000 rows" large)))))
 
 (define-test (csvdt csvdt-asked-while-keys-are-read)
   ;; a slow csvdt asked for its version: the editor says it waits and reads keys meanwhile

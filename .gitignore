@@ -1,3 +1,4 @@
 .project/
 build/
 doc/manual/generated/
+__pycache__/
