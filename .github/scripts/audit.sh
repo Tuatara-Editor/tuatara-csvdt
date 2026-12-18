@@ -17,7 +17,7 @@ set -euo pipefail
 version=0.22.2
 ignore_file=$(dirname "$0")/../audit-ignore
 
-if ! command -v cargo-audit >/dev/null || ! cargo audit --version | grep -qF " $version"; then
+if ! command -v cargo-audit >/dev/null || ! grep -qF " $version" <<<"$(cargo audit --version)"; then
     cargo install cargo-audit --version "$version" --locked
 fi
 

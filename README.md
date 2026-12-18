@@ -25,18 +25,25 @@ covers, how the arguments are typed and what the settings do.
   older one is refused with a message saying so.
 - bwrap (bubblewrap), the sandbox csvdt runs in.
 
-On Fedora, its package, checked against its list of sums:
+Its package for your system, checked against its list of sums. On Fedora:
 
 ```sh
-base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/rpm-release
-curl -LO $base/csvdt.x86_64.rpm
+base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
+curl -LO $base/csvdt-1.4.2-1.x86_64.rpm
 curl -LO $base/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
-sudo dnf install ./csvdt.x86_64.rpm
+sudo dnf install ./csvdt-1.4.2-1.x86_64.rpm
 ```
 
-Elsewhere (Ubuntu, Debian, Arch, Omarchy), its one-file program, checked
-against its list of sums and put in `~/.local/bin/`:
+On Ubuntu and Debian, the same with `csvdt_1.4.2-1_amd64.deb` and
+`sudo apt install ./csvdt_1.4.2-1_amd64.deb`; on Arch and Omarchy, with
+`csvdt-1.4.2-1-x86_64.pkg.tar.zst` and
+`sudo pacman -U csvdt-1.4.2-1-x86_64.pkg.tar.zst`. On aarch64 the Fedora and
+Ubuntu files end in `aarch64.rpm` and `arm64.deb`; csvdt's
+[README](engine/README.md#fedora-ubuntu-and-arch) lists them all.
+
+Elsewhere, its one-file program, checked against its list of sums and put in
+`~/.local/bin/`:
 
 ```sh
 base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
@@ -119,3 +126,8 @@ bug reports, ideas and how changes are made in
 [CONTRIBUTING.md](CONTRIBUTING.md). The manual's source is in `doc/manual/`;
 `tools/manual-html.sh` in a Tuatara tree, given this repository's directory,
 makes its pages.
+
+`engine/packaging/distro-packages.sh --check` makes csvdt's Fedora, Ubuntu and
+Arch packages in containers of the system images Tuatara pins, read from the
+same Tuatara tree, and installs and runs each in a fresh one; its header says
+how.

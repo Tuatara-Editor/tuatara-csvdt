@@ -1,0 +1,56 @@
+# Checks the workflows and the scripts they run, on a pull request that
+# touches them: actionlint reads every workflow (and the shell in it, through
+# shellcheck), shellcheck reads the scripts, and the scripts' own tests run.
+# The workflows that publish run only from main and tags, so without this a
+# mistake in one is first seen on the day it publishes.
+name: CI scripts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/**'
+      - 'engine/packaging/**'
+      - 'tools/**'
+  pull_request:
+    paths:
+      - '.github/**'
+      - 'engine/packaging/**'
+      - 'tools/**'
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: actionlint, shellcheck and the scripts' tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      # A tagged version, which Go's checksum database verifies.
+      - name: Install actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+      # Warnings and errors only: shellcheck's style notes are not worth a
+      # red pull request. The runner's shellcheck serves both.
+      - name: actionlint
+        env:
+          SHELLCHECK_OPTS: --severity=warning
+        run: |
+          "$(go env GOPATH)/bin/actionlint"
+
+      - name: shellcheck
+        run: |
+          shellcheck --severity=warning .github/scripts/*.sh engine/packaging/*.sh tools/*.sh
+
+      - name: The scripts' tests
+        run: |
+          python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+          # set-version.sh updates the lock offline, so that only csvdt's
+          # own entry changes; a fresh runner has no crates for it to read
+          (cd engine && cargo fetch --locked)
+          engine/packaging/test-set-version.sh

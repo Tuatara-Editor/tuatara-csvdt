@@ -23,10 +23,18 @@ on:
     paths:
       - 'engine/**'
       - '.github/workflows/tests.yml'
+      - '.github/actions/distro-packages/**'
+      - '.github/scripts/install-musl-tools.sh'
+      - '.github/scripts/third-party-licences.py'
+      - 'tools/tuatara-source.sh'
   pull_request:
     paths:
       - 'engine/**'
       - '.github/workflows/tests.yml'
+      - '.github/actions/distro-packages/**'
+      - '.github/scripts/install-musl-tools.sh'
+      - '.github/scripts/third-party-licences.py'
+      - 'tools/tuatara-source.sh'
 
 # Nothing here publishes anything; reading the checkout is all it needs.
 permissions:
@@ -63,3 +71,40 @@ jobs:
       - name: Test
         run: cargo test --locked
 
+  # The packages of the change proposed, made and checked as the monthly
+  # build makes them (the same action), on a runner of each processor, so a
+  # change that breaks one is seen before it is merged rather than when a
+  # version is tagged. Nothing is kept.
+  packages:
+    name: Packages (${{ matrix.processor }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - processor: x86_64
+            runner: ubuntu-24.04
+          - processor: aarch64
+            runner: ubuntu-24.04-arm
+    env:
+      TARGET: ${{ matrix.processor }}-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install musl toolchain
+        timeout-minutes: 10
+        run: |
+          "$GITHUB_WORKSPACE/.github/scripts/install-musl-tools.sh"
+          rustup target add "$TARGET"
+
+      - name: Build
+        run: cargo build --release --locked --target "$TARGET"
+
+      - uses: ./.github/actions/distro-packages
+        with:
+          target: ${{ env.TARGET }}
+          binary: engine/target/${{ env.TARGET }}/release/csvdt
+          lock: engine/Cargo.lock

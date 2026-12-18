@@ -8,9 +8,9 @@ stale. For packagers, who need a page at the moment they build:
 
 |    csvdt --generate-man > csvdt.1
 
-The RPM installs a page this way. Every other install can have
-one for a command and a redirect, since the option prints roff
-and does nothing else:
+The Fedora, Ubuntu and Arch packages install a page this way.
+Every other install can have one for a command and a redirect,
+since the option prints roff and does nothing else:
 
 |    mkdir -p ~/.local/share/man/man1
 |    csvdt --generate-man > ~/.local/share/man/man1/csvdt.1

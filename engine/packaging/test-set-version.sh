@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests packaging/set-version.sh on a scratch copy of the tree, which it
+# Tests engine/packaging/set-version.sh on a scratch copy of the tree, which it
 # leaves untouched: a dot in the old version is not a wildcard, a version
 # inside a longer number is not the version, and anything but three numbers
 # is refused.
@@ -7,11 +7,13 @@
 #   packaging/test-set-version.sh
 set -euo pipefail
 
-here=$(cd "$(dirname "$0")/.." && pwd)
+# the whole repository: the script also writes the install lines of the
+# README and manual outside engine/
+here=$(cd "$(dirname "$0")/../.." && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 (cd "$here" && git ls-files -z | xargs -0 cp --parents -t "$scratch")
-cd "$scratch"
+cd "$scratch/engine"
 
 old=$(grep -m1 '^version = ' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
 lookalike=$(printf '%s' "$old" | tr '.' 'x')

@@ -2616,7 +2616,7 @@ fn the_help_files_fit_the_column_the_manual_page_leaves_them() {
     /// This is what stops the tables being readable in --help and wrapped to
     /// pieces in man. It is a property of the source, so it is asked of the
     /// source: rendering cannot answer it without a roff, and CI has one only
-    /// inside the RPM build.
+    /// in the containers that check the packages.
     const LIMIT: usize = 64;
     /// Where the 64 comes from, so that raising it fails here rather than in
     /// the page. Reasoning from the 7-column indent a section's body gets
@@ -3977,9 +3977,8 @@ fn version_carries_build_metadata_only_when_stamped() {
     // The test crate is compiled by the same cargo invocation as the binary
     // and sees the same environment, which is what lets it ask. Both halves
     // are exercised by runs that already happen: unstamped by every local
-    // run and every pull request, stamped by the monthly build and by the
-    // RPM build, each of which sets the variable for the whole job with
-    // cargo test inside it.
+    // run and every pull request, stamped by the monthly build, which sets
+    // the variable for the whole job with cargo test inside it.
     let output = csvdt().arg("--version").output().expect("--version should run");
     assert!(output.status.success(), "--version should succeed");
     let printed = String::from_utf8(output.stdout).expect("--version should be UTF-8");

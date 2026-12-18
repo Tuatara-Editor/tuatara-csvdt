@@ -7,36 +7,47 @@ come out as the source had it or be marked as one that could not be converted.
 
 ## Install
 
-### Fedora
+### Fedora, Ubuntu and Arch
+
+Each system has a package of its own, for x86-64 and, but for Arch, aarch64:
+
+| system | x86-64 | aarch64 |
+| --- | --- | --- |
+| Fedora | `csvdt-1.4.2-1.x86_64.rpm` | `csvdt-1.4.2-1.aarch64.rpm` |
+| Ubuntu, Debian | `csvdt_1.4.2-1_amd64.deb` | `csvdt_1.4.2-1_arm64.deb` |
+| Arch | `csvdt-1.4.2-1-x86_64.pkg.tar.zst` | |
+
+Download the one for your system with `SHA256SUMS`, check it, and install it
+with the system's own tool. For Fedora on x86-64:
 
 ```bash
-sudo dnf install https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/rpm-release/csvdt.x86_64.rpm
+base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
+curl -LO $base/csvdt-1.4.2-1.x86_64.rpm
+curl -LO $base/SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
+sudo dnf install ./csvdt-1.4.2-1.x86_64.rpm
 ```
 
+For Ubuntu or Debian, the same with the `.deb` and
+`sudo apt install ./csvdt_1.4.2-1_amd64.deb`; for Arch, the same with the
+`.pkg.tar.zst` and `sudo pacman -U csvdt-1.4.2-1-x86_64.pkg.tar.zst`.
+
 That is the whole install: `/usr/bin/csvdt`, and `man csvdt` works. The
-licence texts of the crates built into the binary are installed with the
-package, in `/usr/share/licenses/csvdt/LICENSE.dependencies`.
+licence texts of csvdt and of the crates and the Rust standard library built
+into it are in `/usr/share/licenses/csvdt/`.
 
-The packages are built from [`packaging/rpm/`](packaging/rpm/) in whatever
-Fedora is current that day, and the release holds one generation:
-`csvdt.x86_64.rpm` is a stable name for a file that is really
-`csvdt-1.4.1-1.fc44.x86_64.rpm` today and `.fc45` after Fedora 45 ships.
-`rpm-release` is the newest released version, rebuilt when a version is
-tagged and again each month so the time zone database compiled into it does
-not go stale.
+Each package holds the static Linux binary below, the same file, so the three
+behave alike and need nothing else from the system. They are made by
+[`packaging/distro-packages.sh`](packaging/distro-packages.sh), each by its
+system's own tool in a container of the system image Tuatara pins, and each is
+installed and run in a fresh container of that image before it is published.
+They are published with the binaries: the current build of the newest version
+in `release`, rebuilt each month so the time zone database compiled into it
+does not go stale, and the version's own packages on its own release page.
 
-There is no package built from `main`. What an analyst installs to produce a
-result should be a release, so a release is the only thing that gets packaged.
-
-Only the current Fedora is served; [the packaging
-notes](packaging/rpm/README.md) say what that means if you are on the older
-one, and how to build the spec yourself against any release. RHEL and its
-rebuilds are neither built for nor tested: use the static musl binary below,
-which runs on any Linux.
-
-Every released version also keeps the packages it was published with, on its
-own release page, written once and never replaced. Those are what that
-version was released as; the link above is what is current.
+`dnf update` and its kind see nothing new in a monthly rebuild, since the
+version is the same; install the file again to take the newer database.
+`csvdt --version` names the database a build carries.
 
 ### Prebuilt binary: any Linux, macOS, Windows
 
@@ -68,6 +79,7 @@ had on one of them, that is written down rather than left to be discovered.
 | platform | file |
 | --- | --- |
 | Linux x86-64 (static, any distro) | `csvdt-x86_64-unknown-linux-musl` |
+| Linux aarch64 (static, any distro) | `csvdt-aarch64-unknown-linux-musl` |
 | macOS Apple Silicon | `csvdt-aarch64-apple-darwin` |
 | macOS Intel | `csvdt-x86_64-apple-darwin` |
 | Windows x86-64 | `csvdt-x86_64-pc-windows-msvc.exe` |
@@ -109,7 +121,7 @@ the binary). Keep the file with the binary if you pass the binary on.
 
 ### The manual page, from any install
 
-The RPM installs one. Every other route can write its own, because csvdt
+The packages install one. Every other route can write its own, because csvdt
 renders the page itself: `--generate-man` prints roff to standard output and
 does nothing else, so the whole of it is a redirect:
 
@@ -225,27 +237,24 @@ kinds of release exist so that something does:
 - **`1.4.1`**: the version's own release. Source tarball, plus the binaries
   and packages that version was published with, written once and never
   replaced. This is the release GitHub designates "Latest".
-- **`release`** and **`rpm-release`**: the current build of the newest
-  version, replaced in place. Use these for downloads and scripts.
+- **`release`**: the current build of the newest version, binaries and
+  packages, replaced in place. Use it for downloads and scripts.
 - **`1.4.1-2026.09.abc1234-tzdata2026f`**: every distinct build, kept
-  permanently and never replaced: the binaries for all four platforms *and*
-  the RPM packages from the same build. The tag names the version, the commit
+  permanently and never replaced: the binaries for every platform and the
+  packages made from the same build. The tag names the version, the commit
   and the time zone database, so it can be quoted in a report and read back
   without following a link. Use one of these to reproduce a result with the
   exact build that produced it, whichever way it was installed.
 
 Every release carries `SHA256SUMS`, `VERSION`, `BUILD-INFO`, the
-`THIRD-PARTY-LICENSES` text and the `Cargo.lock` the build resolved, and the
-ones with packages on them add
-`RPM-BUILD-INFO` and `SHA256SUMS-rpms`. Between them they are enough to stand
-the build environment up again and compile the same source with the same
-dependencies.
+`THIRD-PARTY-LICENSES` text and the `Cargo.lock` the build resolved. Between
+them they are enough to stand the build environment up again and compile the
+same source with the same dependencies. The packages hold the Linux binaries of
+the same build, so they carry the same time zone database.
 
-The packages are compiled separately, inside Fedora, from their own dependency
-resolution, so a month's RPM can carry a different time zone database from
-that month's binaries. When that happens the two land on different archive
-entries rather than sharing one; each entry names the database its own
-assets actually hold.
+Up to 1.4.1 the Fedora package was compiled separately, inside Fedora, and
+published in a release of its own, `rpm-release`, with its own
+`RPM-BUILD-INFO` and `SHA256SUMS-rpms`; those releases keep them.
 
 ## Columns
 
@@ -822,6 +831,11 @@ cargo test
 `cargo test` runs in CI on every pull request that touches `engine/`, and on
 `main`. The Rust tests run on Linux, macOS and Windows, since
 `-l/--local` reads `TZ` on Unix and not on Windows and the two genuinely differ.
+The same pull requests make the packages for x86-64 and aarch64 with
+[`packaging/distro-packages.sh`](packaging/distro-packages.sh) and install and
+run each, as the monthly build does before it publishes them. A pull request
+that touches the workflows or their scripts has them read by actionlint and
+the scripts' own tests run.
 
 [`checks/`](checks/) holds a separate set, not run on pull requests. The
 monthly build runs it twice, with two seeds, before it publishes anything; it
@@ -840,24 +854,19 @@ parsing, conversion, or which records a selection covers.
 
 ## Cutting a release
 
-The version is written down in two places that are checked (`Cargo.toml`
-and `Version:` in the [RPM spec](packaging/rpm/csvdt.spec)) and in a handful
-of README lines that are not. Bumping only the first is caught by CI
-eventually, on the leg that builds the RPM; the README lines are caught by
-nobody and go on naming the previous release.
+The version is written down in `Cargo.toml`, with csvdt's entry in
+`Cargo.lock`, which `--locked` builds check, and in the install lines of this
+README, the package's README and its manual, which name the packages' files and
+are checked by nobody: missed, they go on naming the previous release.
 
 ```bash
-packaging/set-version.sh 1.4.1
+engine/packaging/set-version.sh 1.4.1
 ```
 
-It sets all of them, resets the spec's `Release:` to 1, moves CHANGELOG.md's
-`## Unreleased` heading to the new version, and then prints every remaining
-mention of the old one so you can see that what is left is history. It leaves
-the spec's `%changelog` and the released changelog sections alone, since a
-version written there was true when it was written.
-
-What it cannot do is write the spec's `%changelog` entry, which is a sentence
-about what changed. It says so at the end.
+It sets all of them, moves CHANGELOG.md's `## Unreleased` heading to the new
+version, and then prints every remaining mention of the old one so you can see
+that what is left is history. It leaves the released changelog sections alone,
+since a version written there was true when it was written.
 
 Bump, commit, then tag that commit. A tag placed before the commit that
 set the version produces a binary reporting the previous one, and nothing
@@ -865,13 +874,23 @@ downstream can tell (the tag name and the binary's `--version` simply
 disagree) on a release page that says otherwise.
 
 Pushing the tag is what publishes everything: it starts the monthly build,
-which builds the binaries and calls the RPM workflow for the packages. Between
-them they attach both to the version's own release, refresh `release` and
-`rpm-release` so the download links point at the new version, and cut the
-first permanent archive entry for it.
+which builds the binaries and the packages, attaches them to the version's own
+release, refreshes `release` so the download links point at the new version,
+and cuts the first permanent archive entry for it.
 
-The tag is also the only thing either workflow will build. Both resolve the
-highest version tag and compile that, so a tag for anything but the highest
+Look at the tag's run in the Actions tab afterwards. GitHub keeps one waiting
+run of the workflow at a time, so a run started while the tag's run waits for
+another replaces it, and the version's own release gets its files only from
+the tag's run: re-run that one if it was cancelled. A re-run never replaces
+files the version's release already carries.
+
+Publishing writes tags with a fine-grained token, `TAG_PUSH_TOKEN`, a secret
+of the repository's `release` environment, which only `main` and the version
+tags may run in; [`push-tag.sh`](../.github/scripts/push-tag.sh) says why
+the run's own token is not enough.
+
+The tag is also the only thing the workflow will build. It resolves the
+highest version tag and compiles that, so a tag for anything but the highest
 version stops with an error rather than quietly handing the download links to
 a version that is not current.
 
@@ -917,8 +936,8 @@ library under their own licences (MIT, Apache-2.0, Unlicense, Boost and others).
 Their texts, with the standard library's notice from the toolchain that built
 each binary, are published with the binaries as `THIRD-PARTY-LICENSES.txt`, or
 one file per platform; see [Prebuilt
-binary](#prebuilt-binary-any-linux-macos-windows). The Fedora package installs a
-list of them as `LICENSE.dependencies`. The file is made by
+binary](#prebuilt-binary-any-linux-macos-windows). The packages install the
+same file in `/usr/share/licenses/csvdt/`. The file is made by
 [`.github/scripts/third-party-licences.py`](../.github/scripts/third-party-licences.py)
 at the top of the repository, from the locked dependency set. To get it for a
 target yourself, run

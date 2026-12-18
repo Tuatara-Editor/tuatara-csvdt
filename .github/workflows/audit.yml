@@ -25,6 +25,7 @@ on:
       - 'engine/Cargo.toml'
       - '.github/audit-ignore'
       - '.github/scripts/audit.sh'
+      - '.github/scripts/newest-version.sh'
       - '.github/workflows/audit.yml'
   pull_request:
     paths:
@@ -32,6 +33,7 @@ on:
       - 'engine/Cargo.toml'
       - '.github/audit-ignore'
       - '.github/scripts/audit.sh'
+      - '.github/scripts/newest-version.sh'
       - '.github/workflows/audit.yml'
 
 permissions:
@@ -64,16 +66,24 @@ jobs:
 
       # The script and the ignore list stay those of this checkout; only the
       # lock is taken from the tag.
+      # A tag from before csvdt moved under engine/ keeps its lock at the
+      # top, and is audited from there: its binaries are still the ones
+      # people have. No tag at all is said and not failed.
       - name: Take the newest version tag's lock
+        id: lock
         if: matrix.which == 'newest tag'
         run: |
-          tag=$(git tag -l | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+          tag=$(../.github/scripts/newest-version.sh)
           if [ -z "$tag" ]; then
-            echo "::error::No version tag exists, so there is no release to audit."
-            exit 1
+            echo "::notice::No version tag exists yet, so there is no release to audit."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo "auditing the lock of $tag"
-          git show "$tag:engine/Cargo.lock" > Cargo.lock
+          lock=engine/Cargo.lock
+          git cat-file -e "$tag:$lock" 2>/dev/null || lock=Cargo.lock
+          echo "auditing the lock of $tag ($lock)"
+          git show "$tag:$lock" > Cargo.lock
 
       - name: Audit
+        if: steps.lock.outputs.skip != 'true'
         run: ../.github/scripts/audit.sh

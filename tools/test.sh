@@ -7,16 +7,8 @@
 # Usage: tools/test.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [ -z "${TUATARA_SOURCE:-}" ]; then
-  for candidate in ../tuatara ../../tuatara; do
-    if [ -d "$candidate" ]; then TUATARA_SOURCE="$candidate"; break; fi
-  done
-fi
-if [ -z "${TUATARA_SOURCE:-}" ]; then
-  echo "No Tuatara source tree beside this repository: set TUATARA_SOURCE" >&2
-  exit 1
-fi
-TUATARA_SOURCE="$(realpath "$TUATARA_SOURCE")"
-export TUATARA_SOURCE
+. tools/tuatara-source.sh
+tuatara_source .
+# shellcheck source=/dev/null
 . "$TUATARA_SOURCE/tools/inside.sh"
 inside env TUATARA_SOURCE="$TUATARA_SOURCE" sbcl --dynamic-space-size 4GB --non-interactive --load test/run.lisp

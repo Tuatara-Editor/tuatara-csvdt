@@ -11,7 +11,7 @@
 # refuses to let an App write any ref whose workflow files differ from the
 # default branch's: that reads as changing the workflows themselves, a
 # permission GITHUB_TOKEN cannot hold. An archived build is by nature behind
-# master, so from the first workflow edit after a version every tag naming it
+# main, so from the first workflow edit after a version every tag naming it
 # is such a ref, and "Resource not accessible by integration (HTTP 403)" is
 # what the API says to it. Pushing with git gets the refusal in plain words.
 #
@@ -21,7 +21,7 @@
 # creates a tag and moves one, and pushing a tag onto the commit it already
 # names changes nothing and says nothing.
 #
-# --force is for a pointer that is meant to move (rpm-release, release); a
+# --force is for a pointer that is meant to move (release); a
 # permanent name carries the short commit and a push that disagrees with it
 # should fail loudly.
 #
@@ -51,7 +51,7 @@ done
 # anywhere but at the paste. Tokens never contain whitespace.
 token=$(printf '%s' "${TAG_PUSH_TOKEN:-}" | tr -d '[:space:]')
 if [ -z "$token" ]; then
-    echo "::error::The TAG_PUSH_TOKEN secret is empty or not set. Publishing writes tags, which GITHUB_TOKEN is refused once master's workflow files have moved past the built commit. Create a fine-grained personal access token for this repository alone, holding Contents and Workflows read-and-write, and store it as the TAG_PUSH_TOKEN repository secret." >&2
+    echo "::error::The TAG_PUSH_TOKEN secret is empty or not set. Publishing writes tags, which GITHUB_TOKEN is refused once main's workflow files have moved past the built commit. Create a fine-grained personal access token for this repository alone, holding Contents and Workflows read-and-write, and store it as the TAG_PUSH_TOKEN secret of the release environment, which the publishing job runs in." >&2
     exit 1
 fi
 [ -n "$check" ] && exit 0

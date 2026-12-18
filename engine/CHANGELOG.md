@@ -6,6 +6,15 @@
   https://github.com/YardQuit/emacs-csvdt, and the emacs-csvdt RPM is no
   longer built here.
 - csvdt's home is now https://github.com/Tuatara-Editor/tuatara-csvdt.
+- Packages for Fedora (.rpm), Ubuntu and Debian (.deb) and Arch
+  (.pkg.tar.zst), for x86-64 and, but for Arch, aarch64, each holding
+  `/usr/bin/csvdt`, its manual page and the licence texts. They are made
+  from the static Linux binary by each system's own tool, installed and run
+  in a fresh container of the system before they are published, and are
+  published with the binaries in each version's release and in `release`,
+  rebuilt monthly. The separate `rpm-release` release and the RPM built in
+  Fedora from the spec are no longer made.
+- A static Linux binary for aarch64, `csvdt-aarch64-unknown-linux-musl`.
 
 ## 1.4.1
 

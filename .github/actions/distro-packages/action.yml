@@ -1,0 +1,97 @@
+# Makes csvdt's Fedora, Ubuntu and Arch packages of a built static binary with
+# engine/packaging/distro-packages.sh, installs and runs each in a fresh
+# container (--check), and leaves them in the directory DIST. Used by the
+# monthly build, which publishes them, and by the tests of a pull request,
+# which only check them, so both make them one way. Paths are relative to
+# the workspace.
+#
+# Tuatara's pinned images are read from its own source tree, a sparse
+# checkout made here, never copied into this repository. The checkout is of
+# one commit (the tuatara-ref input's default), so the scripts that name the
+# images change only when this file does: move it to a newer commit of
+# Tuatara's main when Tuatara moves its images, by hand, in a change of its
+# own here (git ls-remote https://github.com/Tuatara-Editor/tuatara main).
+# Podman refuses to
+# start (Tuatara's own_environment_p) when HOME or the XDG directories are not
+# the account's own, so nothing here sets them.
+name: Distro packages
+description: Make and check csvdt's Fedora, Ubuntu and Arch packages of a built binary.
+inputs:
+  scripts:
+    description: The checkout holding engine/packaging/distro-packages.sh and .github/scripts.
+    default: .
+  engine:
+    description: >-
+      The engine/ directory of the source the binary was built from: its
+      Cargo.toml lists the licence texts and its LICENSE goes in the packages.
+    default: engine
+  tuatara-ref:
+    description: The commit of Tuatara whose tools/containers.sh names the images.
+    # Tuatara's main on 2026-12-18
+    default: 70c8821c0763c04867a281d3acca9bd05550a46f
+  target:
+    description: The binary's target, such as x86_64-unknown-linux-musl.
+    required: true
+  binary:
+    description: The static binary to package.
+    required: true
+  lock:
+    description: The Cargo.lock the binary was built with.
+    required: true
+  rust-std:
+    description: >-
+      The share/doc/rust directory of the toolchain that built the binary;
+      the toolchain rustc names when empty.
+    default: ''
+  dist:
+    description: Where the packages are put.
+    default: dist
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      with:
+        repository: Tuatara-Editor/tuatara
+        ref: ${{ inputs.tuatara-ref }}
+        path: tuatara
+        sparse-checkout: |
+          tools/containers.sh
+          tools/inside.sh
+        sparse-checkout-cone-mode: false
+        persist-credentials: false
+
+    # The texts the release publishes for this target, from the lock the
+    # binary was built with and the notice of its toolchain, so the package
+    # holds the same file.
+    - name: Licence texts
+      shell: bash
+      working-directory: ${{ inputs.engine }}
+      env:
+        SCRIPTS: ${{ inputs.scripts }}
+        TARGET: ${{ inputs.target }}
+        LOCK: ${{ inputs.lock }}
+        RUST_STD: ${{ inputs.rust-std }}
+      run: |
+        cd "$GITHUB_WORKSPACE" && scripts=$(realpath "$SCRIPTS") && lock=$(realpath "$LOCK") && cd - >/dev/null
+        rust_std="${RUST_STD:+$GITHUB_WORKSPACE/$RUST_STD}"
+        rust_std="${rust_std:-$(rustc --print sysroot)/share/doc/rust}"
+        [ "$lock" = "$(realpath Cargo.lock)" ] || cp "$lock" Cargo.lock
+        python3 "$scripts/.github/scripts/third-party-licences.py" \
+          "$TARGET" "$GITHUB_WORKSPACE/THIRD-PARTY-LICENSES.txt" --rust-std "$rust_std"
+
+    - name: The packages, each installed and run
+      shell: bash
+      env:
+        TUATARA_SOURCE: ${{ github.workspace }}/tuatara
+        SCRIPTS: ${{ inputs.scripts }}
+        ENGINE: ${{ inputs.engine }}
+        BINARY: ${{ inputs.binary }}
+        DIST: ${{ inputs.dist }}
+      run: |
+        cd "$GITHUB_WORKSPACE"
+        chmod +x "$BINARY"
+        "$SCRIPTS/engine/packaging/distro-packages.sh" --check --binary "$BINARY" \
+          --licence "$ENGINE/LICENSE" --third-party THIRD-PARTY-LICENSES.txt
+        mkdir -p "$DIST"
+        cp "$SCRIPTS"/build/packages/csvdt[-_]* "$DIST/"
+        ls -l "$DIST"
