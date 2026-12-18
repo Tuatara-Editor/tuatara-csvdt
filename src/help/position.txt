@@ -1,7 +1,9 @@
-Placement of an action's inserted/replaced value: a column
-[0...] and one of before/after/replace, comma-joined with no
-space (e.g. -i1,replace). If omitted, defaults to placing it
-right after the action's own column (or its second column, for a
-two-column --duration). This column is never out of bound: too
-high clamps to the last column, and a negative value (e.g.
--i-1,replace) clamps to the first column (0).
+Where to write an action's result, at a column of its own that
+need not be the one the action reads: a column [0...] and one of
+before/after/replace, comma-joined with no space (e.g.
+-i1,replace). So -r3 -i4,replace reads column 3 and writes the
+result over column 4, whose value is lost. If omitted, the
+result goes right after the action's own column (or its second
+column, for a two-column --duration). This column is never out
+of bound: too high clamps to the last column, and a negative
+value (e.g. -i-1,replace) clamps to the first column (0).
