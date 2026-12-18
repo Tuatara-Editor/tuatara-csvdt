@@ -78,6 +78,10 @@ in UTC, must name the instant the TZ run named, on +00:00. Where the TZ run
 wrote parse_err, it must too, unless the reading was settled on an offset
 that is not whole minutes: the TZ run cannot write that offset, but UTC can
 write the instant, which must then be the reading less Python's offset.
+-t0,Z,ZONE, the other way round, reads each reading as UTC and must write
+it on the clock Python gives ZONE at that instant, or parse_err where that
+offset is not whole minutes; an offset differing only between releases is
+excused as above.
 
 The zones are the ones both sides know, since csvdt refuses a zone its own
 data lacks and Python cannot referee one it lacks either.
@@ -220,6 +224,42 @@ def same_instant_in_utc(rows, readings, here, zone, from_tz, bad):
     return agreed
 
 
+def written_on_zone(rows, readings, here, zone, bad, offsets_bad):
+    """Run -t0,Z,ZONE on ROWS, the 12-hour forms of READINGS, and count the
+    rows written as HERE, ZONE's rules in Python, puts each reading taken as
+    UTC: the same instant on Python's offset, or parse_err where that offset
+    is not whole minutes. A wrong instant or a missing parse_err is added to
+    BAD, an offset Python disagrees with to OFFSETS_BAD."""
+    produced = run(rows, "Pacific/Chatham", f"-t0,Z,{zone}")
+    if produced is None:
+        bad.append((zone, "-", f"the -t0,Z,{zone} run failed", ""))
+        return 0
+    agreed = 0
+    for row, reading, wrote in zip(rows, readings, produced):
+        want = reading.replace(tzinfo=timezone.utc).astimezone(here)
+        # On a fixed offset, since Python compares a reading in a repeated
+        # hour as unequal to every other time (PEP 495).
+        want = want.astimezone(timezone(want.utcoffset()))
+        if want.utcoffset().total_seconds() % 60:
+            if wrote == "parse_err":
+                agreed += 1
+            else:
+                bad.append((zone, row, wrote, "-t0,Z where Python's offset has seconds"))
+            continue
+        if wrote == "parse_err":
+            bad.append((zone, row, wrote, f"-t0,Z where Python writes {want.isoformat()}"))
+            continue
+        back = datetime.fromisoformat(wrote)
+        if back != want:
+            bad.append((zone, row, wrote, f"-t0,Z names another instant than {want.isoformat()}"))
+        elif back.utcoffset() != want.utcoffset():
+            offsets_bad.append((zone, row, wrote, f"-t0,Z offset {back.utcoffset()} where this "
+                                f"host's tzdata says {want.utcoffset()}"))
+        else:
+            agreed += 1
+    return agreed
+
+
 def transitions(zone, rng, how_many):
     """Instants either side of the zone's DST changes, and some drawn ones.
 
@@ -352,6 +392,7 @@ def main():
     excused = releases_differ(host_release, bundled_release)
     bad, releases = [], []
     compared = moved = old = refused = read_back = unsettled = named = moved_on = 0
+    from_utc = 0
 
     for zone in zones:
         here = ZoneInfo(zone)
@@ -430,6 +471,7 @@ def main():
             continue
         named += agrees_when_named(clocks, zone, "-t0", produced, bad)
         moved_on += same_instant_in_utc(clocks, readings, here, zone, produced, bad)
+        from_utc += written_on_zone(clocks, readings, here, zone, bad, releases if excused else bad)
         for reading, wrote in zip(readings, produced):
             want = settled_offset(reading, here)
             shown = f"-t {twelve_hour(reading)}"
@@ -463,7 +505,8 @@ def main():
           f"offset, {read_back} 12-hour readings placed as Python places "
           f"them and {unsettled} refused in a gap or fold, {named} rows "
           f"written the same with the zone named, {moved_on} written on UTC "
-          f"naming the same instant, {len(bad)} "
+          f"naming the same instant, {from_utc} read on UTC and written as "
+          f"Python writes them, {len(bad)} "
           f"divergences; rules read from {source}")
     if releases:
         print(f"local: {len(releases)} offsets differ because the releases do, "
