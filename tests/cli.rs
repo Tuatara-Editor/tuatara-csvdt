@@ -7547,14 +7547,14 @@ fn local_refuses_a_zone_not_spelt_in_full_and_names_the_one_it_fits() {
         ("new york", "America/New_York"),
     ] {
         let message = refused(name);
-        assert!(message.contains(&format!("'--local' names the zone '{name}'")), "{message}");
+        assert!(message.contains(&format!("'--local' names the zone \"{name}\"")), "{message}");
         assert!(message.contains("tzdata"), "{message}");
         assert!(message.contains(&format!("Did you mean {meant}?")), "{message}");
     }
     // Louisville ends both America/Louisville and America/Kentucky/Louisville.
     for name in ["Louisville", "Atlantis", "Europe/Helsinkii", ""] {
         let message = refused(name);
-        assert!(message.contains(&format!("'--local' names the zone '{name}'")), "{message}");
+        assert!(message.contains(&format!("'--local' names the zone \"{name}\"")), "{message}");
         assert!(!message.contains("Did you mean"), "{message}");
     }
 }
@@ -7607,7 +7607,7 @@ fn local_refuses_the_word_local_and_says_a_bare_column_gives_it() {
     let done = csvdt().args(["-l0,local"]).env("TZ", "UTC").write_stdin("x\n").output().unwrap();
     assert_eq!(done.status.code(), Some(100));
     let message = String::from_utf8(done.stderr).unwrap();
-    assert!(message.contains("'--local' names the zone 'local'"), "{message}");
+    assert!(message.contains("'--local' names the zone \"local\""), "{message}");
     assert!(message.contains("with a column alone, as in -l0, uses the local zone"), "{message}");
     assert!(!message.contains("Did you mean"), "{message}");
 }
@@ -7703,7 +7703,7 @@ fn twelve_hour_tells_a_malformed_offset_from_an_unknown_zone() {
     let offset = refused("0200");
     assert!(offset.contains("expects a UTC offset like +02:00"), "{offset}");
     let zone = refused("Stockholm");
-    assert!(zone.contains("'--twelve-hour' names the zone 'Stockholm'"), "{zone}");
+    assert!(zone.contains("'--twelve-hour' names the zone \"Stockholm\""), "{zone}");
     assert!(zone.contains("Did you mean Europe/Stockholm?"), "{zone}");
     assert!(zone.contains("also takes a UTC offset like +02:00, or the word local"), "{zone}");
 }

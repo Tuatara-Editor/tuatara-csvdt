@@ -116,7 +116,7 @@ MESSAGE_EXAMPLES = [
      ["-H", "-p", "-u1"],
      b"ts,msg\n2024-01-01T00:00:00Z,ok\nJan  1 00:00:00,syslog\n", None),
     ("README.md",
-     "csvdt: '--local' names the zone 'Helsinki', which is not in the IANA "
+     "csvdt: '--local' names the zone \"Helsinki\", which is not in the IANA "
      "database built into this binary (tzdata 2026f). Did you mean "
      "Europe/Helsinki? ...",
      ["-H", "-p", "-l1,Helsinki"], b"id,when\n7,2026-12-01T13:30:00Z\n", None),

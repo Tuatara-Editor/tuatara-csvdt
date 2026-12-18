@@ -65,7 +65,7 @@ pub(crate) fn named_zone(option: &str, name: &str, also: &str) -> Result<TimeZon
         }
     };
     Err(Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
-        "'{option}' names the zone '{}', which is not in the IANA database \
+        "'{option}' names the zone \"{}\", which is not in the IANA database \
          built into this binary (tzdata {}). {spelling} Check the spelling, or \
          use a newer build if the zone is newer than this one{also}",
         shown(name), jiff_tzdb::VERSION))))
