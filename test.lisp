@@ -19,13 +19,18 @@ the lines of a selection told to csvdt, and csvdt run over a buffer, a selection
   "The package's source, beside these tests.")
 
 (defmacro with-csvdt (() &body body)
-  "Run BODY with *CSVDT-PROGRAM* the csvdt the tests run, or skip it without one."
+  "Run BODY with *CSVDT-PROGRAM* the csvdt the tests run, its options kept as a
+session that has opened a CSV file keeps them, or skip it without one."
   `(if (null *csvdt-test-program*)
        (skip "No csvdt to run: set CSVDT or put csvdt on the PATH" (true nil))
-       (let ((csvdt::*csvdt-program* *csvdt-test-program*)
-             (csvdt::*csvdt-options-cache* nil)
-             (csvdt::*csvdt-history* '()))
-         ,@body)))
+       ;; set, not bound: a binding holds on this thread only, so the threads asking csvdt for its options
+       ;; would ask the csvdt of the PATH and keep its options where the editor does not look
+       (let ((was-program csvdt::*csvdt-program*) (was-cache csvdt::*csvdt-options-cache*))
+         (setf csvdt::*csvdt-program* *csvdt-test-program* csvdt::*csvdt-options-cache* nil)
+         (unwind-protect (let ((csvdt::*csvdt-history* '()))
+                           (csvdt::csvdt-option-records :interruptible nil)
+                           ,@body)
+           (setf csvdt::*csvdt-program* was-program csvdt::*csvdt-options-cache* was-cache)))))
 
 (defun csvdt-test-rope (text)
   "TEXT as a rope."
@@ -343,6 +348,15 @@ that is done."
              (is equal '() waited)
              (is = 2 times))
         (sb-int:unencapsulate 'csvdt::csvdt-output-of 'watched)))))
+
+;; csvdt changing under every ask: the run is refused once asked twice, not asked again without end. Clearing stops
+;; after six asks so that, should the run ask on regardless, the test ends and says so.
+(define-test (csvdt csvdt-options-never-kept-refuse-the-run)
+  (with-fake-csvdt ()
+    (let ((times 0))
+      (with-options-asked-again ((lambda () (when (<= (incf times) 6) (setf csvdt::*csvdt-options-cache* nil))))
+        (false (nth-value 2 (csvdt-test-run "M-x c s v d t - r u n - b u f f e r RET RET")))
+        (is = 2 times)))))
 
 (define-test (csvdt csvdt-history-is-capped)
   (with-fake-csvdt ()

@@ -747,23 +747,29 @@ background when it takes more than a moment."
   (csvdt-run-over buffer (buffer-text buffer) (cons (buffer-start buffer) (buffer-end buffer)) ranges arguments
                   snapped))
 
-(defun csvdt-run-over (buffer rope input ranges arguments snapped)
+(defun csvdt-run-over (buffer rope input ranges arguments snapped &optional (asked 0))
   "CSVDT-RUN over ROPE, BUFFER's text, of which INPUT, (START . END), is the
 part it is given. Asks csvdt's options in the background again when they are
-not kept still as the run is about to start."
+not kept still as the run is about to start; ASKED is how often they have
+been asked for this run, and after two the run is refused rather than asked
+again, csvdt changing as often as it is asked."
   (csvdt-program)
-  (if (csvdt-options-kept-p)
-      (csvdt-start-run buffer rope input ranges arguments snapped)
-      (take-in-soon
-       (work-later buffer "asking csvdt for its options"
-                   (lambda () (csvdt-option-records :interruptible nil))
-                   (lambda (records)
-                     (declare (ignore records))
-                     (unless (and (eq rope (buffer-text buffer))
-                                  (equal input (cons (buffer-start buffer) (buffer-end buffer))))
-                       (refuse "The buffer changed while csvdt was asked for its options: run it again"))
-                     (csvdt-run-over buffer rope input ranges arguments snapped)))
-       *csvdt-wait* "Asking csvdt")))
+  (cond
+    ((csvdt-options-kept-p)
+     (csvdt-start-run buffer rope input ranges arguments snapped))
+    ((>= asked 2)
+     (refuse "csvdt changed each time its options were asked: run it again"))
+    (t
+     (take-in-soon
+      (work-later buffer "asking csvdt for its options"
+                  (lambda () (csvdt-option-records :interruptible nil))
+                  (lambda (records)
+                    (declare (ignore records))
+                    (unless (and (eq rope (buffer-text buffer))
+                                 (equal input (cons (buffer-start buffer) (buffer-end buffer))))
+                      (refuse "The buffer changed while csvdt was asked for its options: run it again"))
+                    (csvdt-run-over buffer rope input ranges arguments snapped (1+ asked))))
+      *csvdt-wait* "Asking csvdt"))))
 
 ;;; The commands
 
