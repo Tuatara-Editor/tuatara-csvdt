@@ -1,0 +1,14 @@
+target/
+__pycache__/
+*.pyc
+testdata/
+release.sh
+
+*.elc
+*.csv
+SHA256SUMS
+gen*.sh
+\#*#
+.\#*
+
+*.patch

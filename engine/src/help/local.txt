@@ -1,0 +1,53 @@
+Converts an RFC3339 timestamp in the given column [0...] to the
+clock of a time zone. A zone named after a comma is the one
+used (e.g. -l1,Europe/Helsinki), spelt in full as the IANA
+database spells it; a place on its own, such as Helsinki, is
+refused, and the message names the zone it fits. With no zone
+named, the local one is used: the zone in the TZ environment
+variable, or the system's configured zone when TZ isn't set.
+Either way the zone is looked up in the IANA time zone database
+built into this binary rather than the one installed on the
+machine.
+Bundling the data keeps the rules out of the host's hands: the
+same TZ gives the same answer wherever it runs, whatever data
+that host happens to carry.
+
+Run --version to see which release is built in. Unless the
+command names it, the zone itself still comes from the
+environment, so this conversion's output is not settled by the
+input alone, as -t/--twelve-hour's with local is not either.
+Even with the zone named, the answer rests on the rules of the
+release built in, and it replaces the offset the record carried
+rather than working from it. Where a result has to be
+reproducible from the file by itself, use -u/--utc or
+-o/--offset, which involve no zone rules and cannot be affected
+by either.
+
+KNOWN LIMITS, at the end of this help, sets out what -l depends
+on. A zone named after the comma, or in TZ, that this binary
+does not know is refused
+rather than answered: otherwise a misspelt name would fall
+through to UTC, and a result would carry +00:00 as though it
+were the zone asked for, with nothing to show it. The message
+names the bundled release, since a zone newer than this build is
+a different problem from a typo.
+
+A TZ naming a zone (e.g. TZ=America/Chicago) is honoured the
+same way on every platform, and so is a TZ holding POSIX rules
+instead of a name (e.g. TZ=EST5EDT,M3.2.0,M11.1.0). Rules that
+will not parse are refused, as an unknown name is. On Unix, a
+TZ holding the path of a zone file (e.g.
+TZ=:/usr/share/zoneinfo/Europe/Oslo) is read from that file, and
+a file that holds no zone is refused, as is one over 1 MiB, far
+more than any zone file needs; on Windows the system's
+configured zone is used instead. An empty TZ, or one holding
+only ':', means UTC.
+
+A zone whose offset at that moment is not a whole number of
+minutes -- local mean time, which every zone used before it
+adopted standard time, and which Africa/Monrovia kept until
+1972 -- writes parse_err rather than a timestamp. RFC3339 has no
+seconds part in an offset, so the result would round the offset
+alone and name an instant half a minute from the one it was
+given. KNOWN LIMITS, at the end of this help, sets this out with
+an example.

@@ -1,0 +1,2 @@
+Converts an RFC3339 timestamp in the given column [0...] to
+UTC.

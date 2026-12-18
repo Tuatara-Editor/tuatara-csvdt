@@ -1,0 +1,2 @@
+Writes the header to the output. Only with -H/--has-header,
+which says the input has one.

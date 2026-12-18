@@ -1,0 +1,11 @@
+The order -t/--twelve-hour reads a date's year, month and day
+in: ymd (2026/01/16, the default), mdy (01/16/2026) or dmy
+(16/01/2026). Every row is read in the order named, and a row
+written in another is parse_err, even where only one order would
+fit it: a column holding both 01/16/2026 and 01/02/2026 holds a
+mistake, and reading the second by the first would hide it.
+
+The year is four digits in every order, or two with --century,
+and the month and day one or two, with '/', '-' or '.' between
+them, the same one both times. Only for -t: every other
+conversion reads RFC3339 or epoch seconds, whose order is fixed.
