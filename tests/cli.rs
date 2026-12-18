@@ -7600,6 +7600,37 @@ fn twelve_hour_carries_a_leap_second_and_the_year_edge_to_the_second_clock() {
                  9999/12/31 11:00 PM,parse_err\n");
 }
 
+/// The word local after -l's comma is refused, since the local zone is what
+/// a bare -l gives, and the message says so.
+#[test]
+fn local_refuses_the_word_local_and_says_a_bare_column_gives_it() {
+    let done = csvdt().args(["-l0,local"]).env("TZ", "UTC").write_stdin("x\n").output().unwrap();
+    assert_eq!(done.status.code(), Some(100));
+    let message = String::from_utf8(done.stderr).unwrap();
+    assert!(message.contains("'--local' names the zone 'local'"), "{message}");
+    assert!(message.contains("with a column alone, as in -l0, uses the local zone"), "{message}");
+    assert!(!message.contains("Did you mean"), "{message}");
+}
+
+/// -t with local, as either clock, is refused for a TZ naming no zone in
+/// its own name, not in that of -l, which was never given.
+#[test]
+fn twelve_hour_local_is_refused_for_a_bad_tz_in_its_own_name() {
+    for clock in ["local", "Z,local"] {
+        let done = csvdt()
+            .args([&format!("-t0,{clock}")])
+            .env("TZ", "Not/AZone")
+            .write_stdin("2026/12/01 1:30 PM\n")
+            .output()
+            .unwrap();
+        assert_eq!(done.status.code(), Some(100), "{clock}");
+        let message = String::from_utf8(done.stderr).unwrap();
+        assert!(message.contains("TZ is set to 'Not/AZone'"), "{message}");
+        assert!(message.contains("'--twelve-hour' would otherwise"), "{message}");
+        assert!(!message.contains("'--local'"), "{message}");
+    }
+}
+
 /// -t reads a clock on a zone the command names, by that zone's rules, as
 /// `date` does with TZ set. TZ itself is not read.
 #[test]

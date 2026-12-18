@@ -465,7 +465,7 @@ pub(crate) fn parse_clock(value: &str) -> Result<TakenOn, Box<dyn Error>> {
     if offset_shaped {
         Ok(TakenOn::Offset(parse_offset(value, &TWELVE_HOUR_OFFSET)?))
     } else if value.eq_ignore_ascii_case("local") {
-        Ok(TakenOn::Zone(local_timezone()?))
+        Ok(TakenOn::Zone(local_timezone("--twelve-hour")?))
     } else {
         Ok(TakenOn::Zone(named_zone("--twelve-hour", value,
             ". '--twelve-hour' also takes a UTC offset like +02:00, or the word local for the zone \
@@ -1370,7 +1370,7 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
             },
             None => {
                 args.selected_column = parse_column("--local", value)?;
-                local_timezone()?
+                local_timezone("--local")?
             },
         };
         args.action = Action::ToLocal(zone);

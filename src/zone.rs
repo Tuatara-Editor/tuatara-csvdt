@@ -52,7 +52,9 @@ pub(crate) fn named_zone(option: &str, name: &str, also: &str) -> Result<TimeZon
     if let Some(zone) = bundled_zone(name) {
         return Ok(zone);
     }
-    let spelling = if is_offset_after_gmt(name) {
+    let spelling = if name.trim().eq_ignore_ascii_case("local") {
+        format!("'{option}' with a column alone, as in -l0, uses the local zone.")
+    } else if is_offset_after_gmt(name) {
         "The Etc/GMT zones turn the sign round, Etc/GMT+2 being two hours behind UTC, so a \
          fixed offset is better given as one, like +02:00, to -o/--offset or to -t/--twelve-hour."
             .to_string()
@@ -109,8 +111,9 @@ fn zone_suggestion(name: &str) -> Option<String> {
     }))
 }
 
-/// Resolves the zone -l works in, from TZ or from the platform, once at
-/// startup rather than per row.
+/// Resolves the local zone, from TZ or from the platform, once at startup
+/// rather than per row, for OPTION, which a refusal names: --local, or
+/// --twelve-hour given the word local.
 ///
 /// A zone name is looked up in the IANA database bundled with the binary
 /// (jiff-tzdb) instead of read from the host's tzdata files. That keeps a
@@ -124,22 +127,23 @@ fn zone_suggestion(name: &str) -> Option<String> {
 /// though it were the zone that was meant. That is the same quiet mistake
 /// `-o` refuses, and it is worse here, since a plausible timestamp carries no
 /// sign of it.
-pub(crate) fn local_timezone() -> Result<TimeZone, Box<dyn Error>> {
+pub(crate) fn local_timezone(option: &str) -> Result<TimeZone, Box<dyn Error>> {
     match std::env::var("TZ") {
         // A leading ':' is POSIX's implementation-defined form, e.g.
         // ":America/Chicago", stripped before the zone is looked up. Empty,
         // with or without the ':', TZ means UTC, as glibc reads it.
         Ok(value) => match value.strip_prefix(':').unwrap_or(&value) {
             "" => Ok(TimeZone::UTC),
-            name => zone_from_tz(name, &value),
+            name => zone_from_tz(option, name, &value),
         },
-        Err(_) => system_zone(),
+        Err(_) => system_zone(option),
     }
 }
 
 /// The zone a TZ value stands for: NAME, which is the value SET with its
-/// leading ':' gone. A refusal quotes what was set.
-pub(crate) fn zone_from_tz(name: &str, set: &str) -> Result<TimeZone, Box<dyn Error>> {
+/// leading ':' gone. A refusal quotes what was set and names OPTION, the
+/// option the zone was resolved for.
+pub(crate) fn zone_from_tz(option: &str, name: &str, set: &str) -> Result<TimeZone, Box<dyn Error>> {
     let refusal = |message: String| -> Box<dyn Error> {
         Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, message))
     };
@@ -156,19 +160,19 @@ pub(crate) fn zone_from_tz(name: &str, set: &str) -> Result<TimeZone, Box<dyn Er
     // is used, as it would be with TZ unset.
     if name.starts_with('/') {
         if !cfg!(unix) {
-            return system_zone();
+            return system_zone(option);
         }
         // A path that is there but names a device, a directory or a pipe is
         // refused too, and said to be what it is, so that nobody hunts for a
         // typo in a path that exists.
         return zone_file(name).map_err(|error| refusal(match error {
             ZoneFileError::Missing => format!(
-                "TZ names the file '{}', which does not exist. '--local' would \
+                "TZ names the file '{}', which does not exist. '{option}' would \
                  otherwise have reported UTC as though it were the zone that \
                  file holds. Check the path, or set TZ to a zone name", shown(name)),
             ZoneFileError::NotRegular => format!(
                 "TZ names '{}', which exists but is not a regular file, so it \
-                 holds no zone. '--local' would otherwise have reported UTC as \
+                 holds no zone. '{option}' would otherwise have reported UTC as \
                  though it were the zone that path holds. Check the path, or \
                  set TZ to a zone name", shown(name)),
             ZoneFileError::Unreadable(error) => format!(
@@ -184,12 +188,13 @@ pub(crate) fn zone_from_tz(name: &str, set: &str) -> Result<TimeZone, Box<dyn Er
     }
     Err(refusal(format!(
         "TZ is set to '{}', which is not a zone in the IANA database built \
-         into this binary (tzdata {}). '--local' would otherwise have reported \
+         into this binary (tzdata {}). '{option}' would otherwise have reported \
          UTC as though it were that zone. Check the spelling, or use a newer \
          build if the zone is newer than this one", shown(set), jiff_tzdb::VERSION)))
 }
 
-/// The zone the platform is configured for, when TZ is unset.
+/// The zone the platform is configured for, when TZ is unset, resolved for
+/// OPTION, which a refusal names.
 ///
 /// The platform is asked for the zone's name, which is then looked up in the
 /// bundled database like any other. A name the database does not know is
@@ -201,13 +206,13 @@ pub(crate) fn zone_from_tz(name: &str, set: &str) -> Result<TimeZone, Box<dyn Er
 ///
 /// A platform that will not name its zone leaves its zone file, on Unix
 /// /etc/localtime, read as it stands; with none, UTC.
-pub(crate) fn system_zone() -> Result<TimeZone, Box<dyn Error>> {
+pub(crate) fn system_zone(option: &str) -> Result<TimeZone, Box<dyn Error>> {
     match iana_time_zone::get_timezone() {
         Ok(name) => bundled_zone(&name).ok_or_else(|| -> Box<dyn Error> {
             Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
                 "this system is configured for the zone '{}', which is not in \
                  the IANA database built into this binary (tzdata {}). \
-                 '--local' would otherwise have reported UTC as though it were \
+                 '{option}' would otherwise have reported UTC as though it were \
                  that zone. Use a newer build if the zone is newer than this \
                  one, or set TZ to a zone this build knows",
                 shown(&name), jiff_tzdb::VERSION)))
