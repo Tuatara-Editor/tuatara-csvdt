@@ -13,7 +13,7 @@
 #
 #     spectool -g csvdt.spec          # or fetch Source0 by hand
 #     cargo vendor --locked           # in an unpacked source tree
-#     tar czf csvdt-1.3.0-vendor.tar.gz vendor/
+#     tar czf csvdt-1.4.0-vendor.tar.gz vendor/
 #     rpmbuild -ba csvdt.spec
 #
 # rust2rpm is the maintained route for getting a Rust package into Fedora
@@ -36,7 +36,7 @@
 %{!?_emacs_sitestartdir: %global _emacs_sitestartdir %{_emacs_sitelispdir}/site-start.d}
 
 Name:           csvdt
-Version:        1.3.0
+Version:        1.4.0
 Release:        1%{?dist}
 Summary:        Parse CSV files and convert the timestamps in them
 
@@ -202,6 +202,14 @@ fi
 %{_emacs_sitestartdir}/%{crate}-init.el
 
 %changelog
+* Fri Dec 18 2026 Michael A Jones <yardquit@pm.me> - 1.4.0-1
+- -l/--local COLUMN,ZONE converts to the clock of the zone named, such as
+  Europe/Helsinki, whatever TZ says; a place on its own is refused with
+  the full name suggested.
+- -t/--twelve-hour reads on a named zone too, and COLUMN,CLOCK,TO writes
+  the result on a second clock: -t0,Z,Europe/Stockholm reads UTC and
+  writes Stockholm time.
+
 * Thu Dec 17 2026 Michael A Jones <yardquit@pm.me> - 1.3.0-1
 - -t/--twelve-hour converts a date and 12-hour time, such as 2026/01/10
   1:30 AM, to RFC3339 on a given offset or the local zone; --date-order

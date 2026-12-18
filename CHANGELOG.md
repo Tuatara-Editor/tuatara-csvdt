@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 - `-l/--local COLUMN,ZONE` converts to the clock of the zone named, such
   as `-l0,Europe/Helsinki`, whatever `TZ` or the system says; `-l COLUMN`
