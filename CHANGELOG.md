@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `-l/--local COLUMN,ZONE` converts to the clock of the zone named, such
+  as `-l0,Europe/Helsinki`, whatever `TZ` or the system says; `-l COLUMN`
+  alone still uses the local zone. `-t/--twelve-hour COLUMN,ZONE` reads a
+  12-hour clock on a named zone the same way. The name is spelt in full as
+  the IANA database spells it; a place on its own, such as `Helsinki`, is
+  refused, and the message names the zone it fits.
+
 ## 1.3.0
 
 - `-t/--twelve-hour COLUMN,OFFSET` converts a date and 12-hour time, such

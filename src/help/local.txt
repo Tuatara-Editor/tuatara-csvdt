@@ -1,23 +1,31 @@
 Converts an RFC3339 timestamp in the given column [0...] to the
-local time zone. The zone is taken from the TZ environment
-variable, or from the system's configured zone when TZ isn't
-set, and is looked up in the IANA time zone database built into
-this binary rather than the one installed on the machine.
+clock of a time zone. A zone named after a comma is the one
+used (e.g. -l1,Europe/Helsinki), spelt in full as the IANA
+database spells it; a place on its own, such as Helsinki, is
+refused, and the message names the zone it fits. With no zone
+named, the local one is used: the zone in the TZ environment
+variable, or the system's configured zone when TZ isn't set.
+Either way the zone is looked up in the IANA time zone database
+built into this binary rather than the one installed on the
+machine.
 Bundling the data keeps the rules out of the host's hands: the
 same TZ gives the same answer wherever it runs, whatever data
 that host happens to carry.
 
-Run --version to see which release is built in. The zone itself
-still comes from the environment, though, so this conversion's
-output is not settled by the input alone, as -t/--twelve-hour's
-with local is not either -- and it replaces the offset the
-record carried rather than working from it. Where a result has
-to be reproducible from the file by itself, use -u/--utc or
+Run --version to see which release is built in. Unless the
+command names it, the zone itself still comes from the
+environment, so this conversion's output is not settled by the
+input alone, as -t/--twelve-hour's with local is not either.
+Even with the zone named, the answer rests on the rules of the
+release built in, and it replaces the offset the record carried
+rather than working from it. Where a result has to be
+reproducible from the file by itself, use -u/--utc or
 -o/--offset, which involve no zone rules and cannot be affected
 by either.
 
 KNOWN LIMITS, at the end of this help, sets out what -l depends
-on. A TZ naming a zone this binary does not know is refused
+on. A zone named after the comma, or in TZ, that this binary
+does not know is refused
 rather than answered: otherwise a misspelt name would fall
 through to UTC, and a result would carry +00:00 as though it
 were the zone asked for, with nothing to show it. The message

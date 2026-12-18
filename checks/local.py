@@ -70,6 +70,11 @@ reading is skipped or repeated, which is where the help says parse_err; a
 settled reading must come back on the offset Python gives it. A difference
 in offset is excused between releases as above.
 
+The zone can also be named in the command, -l0,ZONE and -t0,ZONE, in place
+of TZ. Each is run with TZ set to another zone and must write exactly what
+the TZ run wrote, so what is held of one is held of the other, and a named
+zone passed over for TZ would show.
+
 The zones are the ones both sides know, since csvdt refuses a zone its own
 data lacks and Python cannot referee one it lacks either.
 """
@@ -148,7 +153,8 @@ def zones_both_sides_know():
 
 
 def run(rows, zone, action="-l0"):
-    """Convert column 0 in ZONE with ACTION, and give back what came out of it."""
+    """Convert column 0 with ACTION, TZ naming ZONE, and give back what came
+    out of it."""
     body = "when\n" + "".join(row + "\n" for row in rows)
     environment = dict(os.environ, TZ=zone)
     done = harness.run(["-H", "-p", action], body, env=environment, timeout=120)
@@ -160,6 +166,24 @@ def run(rows, zone, action="-l0"):
     if len(out) != len(rows):
         return None
     return [line.split(",")[1] if "," in line else line for line in out]
+
+
+def agrees_when_named(rows, zone, action, from_tz, bad):
+    """Run ACTION on ROWS with ZONE named in the command and TZ naming another
+    zone, and count the rows written as FROM_TZ, the TZ run's output, has
+    them. A row written otherwise is added to BAD."""
+    elsewhere = "America/Chicago" if zone == "Pacific/Chatham" else "Pacific/Chatham"
+    produced = run(rows, elsewhere, f"{action},{zone}")
+    if produced is None:
+        bad.append((zone, "-", f"the {action},{zone} run failed", ""))
+        return 0
+    agreed = 0
+    for row, by_name, by_tz in zip(rows, produced, from_tz):
+        if by_name == by_tz:
+            agreed += 1
+        else:
+            bad.append((zone, row, by_name, f"TZ={zone} {action} wrote {by_tz}"))
+    return agreed
 
 
 def transitions(zone, rng, how_many):
@@ -293,7 +317,7 @@ def main():
     host_release, bundled_release = host_tzdata_release(), bundled_tzdata_release()
     excused = releases_differ(host_release, bundled_release)
     bad, releases = [], []
-    compared = moved = old = refused = read_back = unsettled = 0
+    compared = moved = old = refused = read_back = unsettled = named = 0
 
     for zone in zones:
         here = ZoneInfo(zone)
@@ -305,6 +329,7 @@ def main():
         if produced is None:
             bad.append((zone, "-", "the run failed", ""))
             continue
+        named += agrees_when_named(rows, zone, "-l0", produced, bad)
 
         for when, wrote in zip(moments, produced):
             if wrote == "parse_err":
@@ -364,10 +389,12 @@ def main():
             clock = when.astimezone(here).replace(tzinfo=None)
             readings += [clock - timedelta(minutes=30 * k) for k in range(27)]
         readings = [r for r in readings if r.year >= FIRST_COMPARABLE_YEAR]
-        produced = run([twelve_hour(r) for r in readings], zone, "-t0,local")
+        clocks = [twelve_hour(r) for r in readings]
+        produced = run(clocks, zone, "-t0,local")
         if produced is None:
             bad.append((zone, "-", "the -t run failed", ""))
             continue
+        named += agrees_when_named(clocks, zone, "-t0", produced, bad)
         for reading, wrote in zip(readings, produced):
             want = settled_offset(reading, here)
             shown = f"-t {twelve_hour(reading)}"
@@ -399,7 +426,8 @@ def main():
           f"({old} of them before {FIRST_COMPARABLE_YEAR}), {compared} clock "
           f"readings against Python, {refused} refused for a sub-minute "
           f"offset, {read_back} 12-hour readings placed as Python places "
-          f"them and {unsettled} refused in a gap or fold, {len(bad)} "
+          f"them and {unsettled} refused in a gap or fold, {named} rows "
+          f"written the same with the zone named, {len(bad)} "
           f"divergences; rules read from {source}")
     if releases:
         print(f"local: {len(releases)} offsets differ because the releases do, "

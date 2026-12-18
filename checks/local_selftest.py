@@ -24,12 +24,14 @@ CRASHING = "#!/bin/sh\ncat >/dev/null\necho 'thread main panicked' >&2\nexit 101
 SILENT = "#!/bin/sh\ncat >/dev/null\n"
 
 # Stands in for csvdt with two lies told: America/New_York is converted as if
-# it were America/Chicago, so every offset disagrees with the host's by an
-# hour while the instants stay right, and `--version` names the tzdata release
-# in STUB_RELEASE, or none when that is empty.
+# it were America/Chicago, whether TZ or the command names it, so every offset
+# disagrees with the host's by an hour while the instants stay right, and
+# `--version` names the tzdata release in STUB_RELEASE, or none when that is
+# empty.
 SHIFTED = """#!/usr/bin/env python3
 import os, subprocess, sys
-real = [os.environ["REAL_CSVDT"]] + sys.argv[1:]
+real = [os.environ["REAL_CSVDT"]] + [
+    arg.replace(",America/New_York", ",America/Chicago") for arg in sys.argv[1:]]
 if sys.argv[1:] == ["--version"]:
     release = os.environ["STUB_RELEASE"]
     print("csvdt 1.0.0" + (" (IANA tzdata %s)" % release if release else ""))

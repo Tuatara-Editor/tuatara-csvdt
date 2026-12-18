@@ -49,11 +49,12 @@ apart from one that worked by the status alone.
       to work with was refused: an offset no place uses, a
       delimiter or comment character that is not one ASCII
       character, a column named twice in --remove, -a or -d, or
-      a TZ naming no zone this binary knows.
+      a zone this binary does not know, named in the command or
+      in TZ.
 
       TZ is in that list because it is refused the same way the
       rest are -- before the input is opened, so nothing has
-      been read and nothing written. -l/--local and
+      been read and nothing written. A bare -l/--local and
       -t/--twelve-hour with local are the only actions it
       reaches.
 

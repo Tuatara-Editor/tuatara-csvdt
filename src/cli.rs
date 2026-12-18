@@ -67,8 +67,8 @@ pub(crate) enum Action {
     ToRfc3339,
     /// -u/--utc.
     ToUtc,
-    /// -l/--local, in the zone resolved at startup: one from the bundled
-    /// database, POSIX rules from TZ, or a zone file TZ names.
+    /// -l/--local, in the zone resolved at startup: one the command names
+    /// from the bundled database, else the one TZ or the system gives.
     ToLocal(TimeZone),
     /// -o/--offset, to the offset given.
     ToOffset(Offset),
@@ -364,7 +364,7 @@ pub(crate) struct OffsetOption {
 pub(crate) const OFFSET_TARGET: OffsetOption = OffsetOption { name: "--offset", noun: "target", also: "" };
 /// -t/--twelve-hour's offset, the one its readings were taken on.
 pub(crate) const TWELVE_HOUR_OFFSET: OffsetOption =
-    OffsetOption { name: "--twelve-hour", noun: "offset", also: ", or the word local" };
+    OffsetOption { name: "--twelve-hour", noun: "offset", also: ", the word local, or a zone like Europe/Helsinki" };
 
 /// Parses a standalone UTC offset for OPTION: Z in either case, or a sign,
 /// two digits of hours and two of minutes with or without a colon between
@@ -449,14 +449,24 @@ pub(crate) fn parse_century(value: &str) -> Result<i32, Box<dyn Error>> {
     }
 }
 
-/// Reads the clock -t/--twelve-hour is told its readings were taken on: the
-/// word local, in any case, for the zone -l/--local would use, resolved
-/// once here rather than per row, or else a UTC offset as -o/--offset takes
-/// one.
+/// Reads the clock -t/--twelve-hour is told its readings were taken on,
+/// resolved once here rather than per row: a UTC offset as -o/--offset takes
+/// one, the word local, in any case, for the zone a bare -l/--local uses, or
+/// a zone named as -l names one. A value that is empty or starts with a sign
+/// or a digit is read as an offset, since no zone name starts with either,
+/// so a slip such as 0200 is answered as a malformed offset rather than an
+/// unknown zone.
 pub(crate) fn parse_clock(value: &str) -> Result<TakenOn, Box<dyn Error>> {
-    match value.eq_ignore_ascii_case("local") {
-        true => Ok(TakenOn::Zone(local_timezone()?)),
-        false => Ok(TakenOn::Offset(parse_offset(value, &TWELVE_HOUR_OFFSET)?)),
+    let offset_shaped = matches!(value, "" | "Z" | "z")
+        || value.starts_with(|first: char| first == '+' || first == '-' || first.is_ascii_digit());
+    if offset_shaped {
+        Ok(TakenOn::Offset(parse_offset(value, &TWELVE_HOUR_OFFSET)?))
+    } else if value.eq_ignore_ascii_case("local") {
+        Ok(TakenOn::Zone(local_timezone()?))
+    } else {
+        Ok(TakenOn::Zone(named_zone("--twelve-hour", value,
+            ". '--twelve-hour' also takes a UTC offset like +02:00, or the word local for the zone \
+             a bare -l uses")?))
     }
 }
 
@@ -924,7 +934,7 @@ fn conversion_args() -> Vec<clap::Arg> {
             .required(false),
         clap::Arg::new("action_to_local")
             .action(clap::ArgAction::Set)
-            .value_name("num")
+            .value_name("num[,zone]")
             .help(help_summary(LOCAL))
             .long_help(LOCAL)
             .short('l')
@@ -1349,9 +1359,18 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
     }
 
     if let Some(value) = matches.get_one::<String>("action_to_local") {
-        args.selected_column = parse_column("--local", value)?;
         // Resolved once here rather than per row.
-        args.action = Action::ToLocal(local_timezone()?);
+        let zone = match value.split_once(',') {
+            Some((column_word, name)) => {
+                args.selected_column = parse_column("--local", column_word)?;
+                named_zone("--local", name, "")?
+            },
+            None => {
+                args.selected_column = parse_column("--local", value)?;
+                local_timezone()?
+            },
+        };
+        args.action = Action::ToLocal(zone);
     }
 
     if let Some(value) = matches.get_one::<String>("action_remove") {
@@ -1438,7 +1457,7 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
 
     if let Some(value) = matches.get_one::<String>("action_twelve_hour") {
         let (column_word, clock_word) =
-            column_and("--twelve-hour", value, "<offset> or <column>,local", "-t1,+01:00")?;
+            column_and("--twelve-hour", value, "<offset>, <column>,local or <column>,<zone>", "-t1,+01:00")?;
         args.selected_column = parse_column("--twelve-hour", column_word)?;
         let order = matches.get_one::<String>("date_order")
             .and_then(|word| resolve_value(&DATE_ORDERS, word))

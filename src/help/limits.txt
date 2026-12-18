@@ -46,21 +46,21 @@ input, and does not shift as --remove or -a/--arrange change the
 row.
 
 -l/--local DEPENDS ON MORE THAN THE INPUT
-So does -t/--twelve-hour with local, which takes the same zone
-and rules. -u, -o, -d, -s and -r work from the offset the record
-already carries, and -t with an offset from the one the command
-gives, so the same input gives the same output on any machine,
-from any build, for ever. -l answers a different question --
-what did the clock read in some zone -- and that takes two
-things the record never carried:
-  The zone, from TZ or, unset, the host's own configuration. The
-  same input and the same binary therefore give different
-  results on differently configured hosts. The rules, from the
-  IANA data compiled into this binary rather than the machine's.
-  That keeps a result independent of the host's data, but a
-  build only knows the rules that existed when it was
-  made. --version reports the release; a rebuild picks up newer
-  ones.
+So does -t/--twelve-hour with a zone, which takes the same
+rules, and with local the same zone. -u, -o, -d, -s and -r work
+from the offset the record already carries, and -t with an
+offset from the one the command gives, so the same input gives
+the same output on any machine, from any build, for ever. -l
+answers a different question -- what did the clock read in some
+zone -- and that takes two things the record never carried:
+  The zone, named in the command or else from TZ or, unset, the
+  host's own configuration. Without a zone named, the same input
+  and the same binary therefore give different results on
+  differently configured hosts. The rules, from the IANA data
+  compiled into this binary rather than the machine's. That
+  keeps a result independent of the host's data, but a build
+  only knows the rules that existed when it was made. --version
+  reports the release; a rebuild picks up newer ones.
 Note also that -l replaces the offset the record carried rather
 than deriving from it. Where a result has to be reproducible
 from the file alone, convert with -u or -o, and keep -l for
@@ -77,13 +77,13 @@ and sorting puts the later one first.
 -u and -o give one offset throughout, so their output sorts
 chronologically by construction. Build a timeline with those,
 and use -i/--insert to keep an -l column beside it for reading.
-A TZ naming a zone this binary does not know is refused, rather
-than quietly answered in UTC. The deprecated single-word
-names EET, WET, CET and MET are links in the release bundled
-here, each to a geographic zone, and carry the whole of that
-zone's history: EET answers exactly as Europe/Athens does, WET
-as Europe/Lisbon, CET and MET as Europe/Brussels, on every day
-from 1850 to now.
+A zone named in the command or in TZ that this binary does not
+know is refused, rather than quietly answered in UTC. The
+deprecated single-word names EET, WET, CET and MET are links in
+the release bundled here, each to a geographic zone, and carry
+the whole of that zone's history: EET answers exactly as
+Europe/Athens does, WET as Europe/Lisbon, CET and MET as
+Europe/Brussels, on every day from 1850 to now.
 
 EST5EDT, CST6CDT, MST7MDT and PST8PDT are not. In the release
 bundled here they are zones holding the US rules and no history

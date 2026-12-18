@@ -30,10 +30,10 @@ carries, and writes a new column beside it. To UTC:
 |    id,when,<to_utc,level
 |    7,2023-11-14T22:13:20+01:00,2023-11-14T21:13:20+00:00,info
 
-To the clock of a zone, which depends on more than the input,
-as -t with local does:
+To the clock of a zone, named after the comma, or else taken
+from TZ or the system, as -t with local takes it:
 
-|    $ TZ=Asia/Tokyo csvdt -H -p -l1 log.csv
+|    $ csvdt -H -p -l1,Asia/Tokyo log.csv
 |    id,when,<to_local,level
 |    7,2023-11-14T22:13:20+01:00,2023-11-15T06:13:20+09:00,info
 

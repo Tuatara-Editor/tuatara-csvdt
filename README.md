@@ -492,14 +492,30 @@ the UTF-16 check looks for the alternating pattern, not for any NUL at all.
 
 `-u/--utc` and `-o/--offset` are pure fixed-offset arithmetic and involve no
 time zone rules, so the bundled database version cannot affect them. `-l/--local`
-does use it, and takes the zone from `TZ`, or the system's configured zone when
-`TZ` is unset.
+does use it. It takes the zone named after the comma, spelt in full as the
+database spells it, or else the zone in `TZ`, or the system's configured zone
+when `TZ` is unset:
 
-That makes `-l`, and `-t/--twelve-hour` with `local`, the conversions here whose
-output isn't settled by the input alone. The record already carries its offset
-(csvdt refuses an RFC3339 timestamp without one), so `-u` and `-o` are
-arithmetic on a fact the file contains, and give the same result on any machine
-from any build:
+```bash
+$ printf '2026-12-01T13:30:00Z\n' | csvdt -l0,Europe/Helsinki
+2026-12-01T13:30:00Z,2026-12-01T15:30:00+02:00
+```
+
+A place on its own is refused rather than matched, and the message names the
+zone it fits:
+
+```
+$ csvdt -H -p -l1,Helsinki log.csv
+csvdt: '--local' names the zone 'Helsinki', which is not in the IANA database
+built into this binary (tzdata 2026f). Did you mean Europe/Helsinki? ...
+```
+
+That makes a bare `-l`, and `-t/--twelve-hour` with `local`, the conversions
+here whose output isn't settled by the input alone. With the zone named, the
+command settles it, and only the bundled rules remain. The record already
+carries its offset (csvdt refuses an RFC3339 timestamp without one), so `-u`
+and `-o` are arithmetic on a fact the file contains, and give the same result
+on any machine from any build:
 
 ```bash
 $ for z in UTC Asia/Tokyo America/Chicago; do TZ=$z csvdt -H -p -u0 log.csv | md5sum; done
@@ -526,8 +542,9 @@ $ TZ=Europe/Stockholm csvdt -H -p -l0 -i 0,replace x.csv | tail -n +2 | sort
 
 `-t/--twelve-hour` reads a date and 12-hour time that carry no offset at all
 (`2026/01/10 1:30 AM`, or `01/10/2026 1:30 AM` with `--date-order mdy`), so the
-command supplies it: a fixed offset, which like `-o` involves no zone rules, or
-`local`, which like `-l` takes the zone from `TZ` and its rules from the bundled
+command supplies it: a fixed offset, which like `-o` involves no zone rules, a
+zone named as `-l` names one (`-t0,Europe/Stockholm`), or `local`, which like a
+bare `-l` takes the zone from `TZ`. Either zone takes its rules from the bundled
 database. A reading in the hour a zone skips or repeats names no moment or two,
 and is written `parse_err`:
 
@@ -542,18 +559,19 @@ by construction. Build the timeline with those and use `-i/--insert` to keep an
 `-l` column beside it for reading.
 
 `-l` answers a different question (what did the clock read in some zone), which
-needs the zone (from the environment) and the rules (from the bundled snapshot),
-neither of which the record carried. It also *replaces* the offset the record
-had rather than working from it. So prefer `-u` or `-o` where a result has to be
-reproducible from the file by itself, and use `-l` for reading. `--help` ends
-with a KNOWN LIMITS section setting out exactly what `-l` depends on, including
-a known gap in the bundled aliases.
+needs the zone (from the command or the environment) and the rules (from the
+bundled snapshot), neither of which the record carried. It also *replaces* the
+offset the record had rather than working from it. So prefer `-u` or `-o` where
+a result has to be reproducible from the file by itself, and use `-l` for
+reading. `--help` ends with a KNOWN LIMITS section setting out exactly what `-l`
+depends on, including a known gap in the bundled aliases.
 
 Naming a zone (`TZ=Asia/Tokyo`) behaves identically on every platform, and so
 does a `TZ` holding POSIX rules instead of a name (`TZ=EST5EDT,M3.2.0,M11.2.0`).
 The path form below is Unix's; on Windows the system zone is used instead.
 
-A `TZ` naming a zone this binary doesn't know is **refused**:
+A zone this binary doesn't know is **refused**, whether the command names it or
+`TZ` does:
 
 ```
 $ TZ=Europe/Stockholmm csvdt -H -p -l0 data.csv

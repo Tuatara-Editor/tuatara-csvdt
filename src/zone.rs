@@ -1,4 +1,5 @@
-//! The zone -l/--local converts into, from TZ or from the system.
+//! The zone -l/--local converts into: one named on the command line, or
+//! else from TZ or from the system.
 
 use std::error::Error;
 use jiff::tz::TimeZone;
@@ -34,6 +35,53 @@ pub(crate) fn is_posix_tz_rule(value: &str) -> bool {
 pub(crate) fn bundled_zone(name: &str) -> Option<TimeZone> {
     let zone = jiff::tz::db().get(name).ok()?;
     (zone.iana_name() == Some(name)).then_some(zone)
+}
+
+/// The zone NAME names, for OPTION, which gives it on the command line. ALSO
+/// ends a refusal with whatever else the option takes in place of a zone,
+/// starting with the full stop that closes the sentence before it; empty
+/// when there is nothing else.
+///
+/// Only a name spelt exactly as the bundled IANA database spells it is
+/// taken. A name that is not one is refused, never matched to the nearest
+/// zone, since a guessed zone gives a plausible timestamp on the wrong clock.
+/// The refusal suggests the full name when exactly one zone fits what was
+/// given: the same name in another case, or a place, such as Helsinki or
+/// "new york", that ends exactly one zone's name.
+pub(crate) fn named_zone(option: &str, name: &str, also: &str) -> Result<TimeZone, Box<dyn Error>> {
+    if let Some(zone) = bundled_zone(name) {
+        return Ok(zone);
+    }
+    let spelling = match zone_suggestion(name) {
+        Some(full) => format!("Did you mean {full}? A zone is named in full, as the database spells it."),
+        None => "A zone is named in full, as the database spells it, like Europe/Helsinki.".to_string(),
+    };
+    Err(Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
+        "'{option}' names the zone '{}', which is not in the IANA database \
+         built into this binary (tzdata {}). {spelling} Check the spelling, or \
+         use a newer build if the zone is newer than this one{also}",
+        shown(name), jiff_tzdb::VERSION))))
+}
+
+/// The one zone NAME could have meant, if exactly one fits: the zone of
+/// that name in any case, else the zone whose last part is NAME, ignoring
+/// case and reading a space as the underscore zone names use.
+fn zone_suggestion(name: &str) -> Option<String> {
+    let wanted = name.trim().replace(' ', "_");
+    if wanted.is_empty() {
+        return None;
+    }
+    let names: Vec<String> = jiff::tz::db().available().map(|zone| zone.to_string()).collect();
+    let only = |fits: &dyn Fn(&str) -> bool| -> Option<String> {
+        let mut found = names.iter().filter(|zone| fits(zone));
+        match (found.next(), found.next()) {
+            (Some(zone), None) => Some(zone.clone()),
+            _ => None,
+        }
+    };
+    only(&|zone| zone.eq_ignore_ascii_case(&wanted)).or_else(|| only(&|zone| {
+        zone.rsplit('/').next().is_some_and(|place| place.eq_ignore_ascii_case(&wanted))
+    }))
 }
 
 /// Resolves the zone -l works in, from TZ or from the platform, once at

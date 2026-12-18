@@ -7508,6 +7508,89 @@ fn local_refuses_a_tz_that_is_not_a_zone_it_knows() {
     }
 }
 
+/// A zone named after the comma is used in place of TZ, and TZ is not read
+/// at all: one naming no zone, which a bare -l refuses, changes nothing.
+#[test]
+fn local_converts_to_a_zone_the_command_names_whatever_tz_says() {
+    for tz in ["Europe/Stockholm", "Not/AZone"] {
+        csvdt()
+            .args(["-H", "-p", "-l0,Europe/Helsinki", "-i", "0,replace"])
+            .env("TZ", tz)
+            .write_stdin("ts\n2026-12-01T13:30:00Z\n2026-07-01T13:30:00Z\n")
+            .assert()
+            .success()
+            .stdout("to_local\n2026-12-01T15:30:00+02:00\n2026-07-01T16:30:00+03:00\n");
+    }
+}
+
+/// A zone the command names is spelt as the database spells it. A place on
+/// its own, a name in the wrong case or with a space for the underscore is
+/// refused like any misspelling, and the message names the one zone it fits;
+/// where several zones or none fit, it names none rather than guess.
+#[test]
+fn local_refuses_a_zone_not_spelt_in_full_and_names_the_one_it_fits() {
+    let refused = |name: &str| {
+        let done = csvdt()
+            .args(["-H", "-p", &format!("-l0,{name}")])
+            .env("TZ", "UTC")
+            .write_stdin("ts\n2026-12-01T13:30:00Z\n")
+            .output()
+            .unwrap();
+        assert_eq!(done.status.code(), Some(100), "{name}");
+        assert!(done.stdout.is_empty(), "{name}");
+        String::from_utf8(done.stderr).unwrap()
+    };
+    for (name, meant) in [
+        ("Helsinki", "Europe/Helsinki"),
+        ("helsinki", "Europe/Helsinki"),
+        ("europe/helsinki", "Europe/Helsinki"),
+        ("new york", "America/New_York"),
+    ] {
+        let message = refused(name);
+        assert!(message.contains(&format!("'--local' names the zone '{name}'")), "{message}");
+        assert!(message.contains("tzdata"), "{message}");
+        assert!(message.contains(&format!("Did you mean {meant}?")), "{message}");
+    }
+    // Louisville ends both America/Louisville and America/Kentucky/Louisville.
+    for name in ["Louisville", "Atlantis", "Europe/Helsinkii", ""] {
+        let message = refused(name);
+        assert!(message.contains(&format!("'--local' names the zone '{name}'")), "{message}");
+        assert!(!message.contains("Did you mean"), "{message}");
+    }
+}
+
+/// -t reads a clock on a zone the command names, by that zone's rules, as
+/// `date` does with TZ set. TZ itself is not read.
+#[test]
+fn twelve_hour_reads_on_a_zone_the_command_names() {
+    csvdt()
+        .args(["-t0,Europe/Stockholm"])
+        .env("TZ", "Not/AZone")
+        .write_stdin("2026/12/01 1:30 PM\n2026/07/01 1:30 PM\n")
+        .assert()
+        .success()
+        .stdout("2026/12/01 1:30 PM,2026-12-01T13:30:00+01:00\n\
+                 2026/07/01 1:30 PM,2026-07-01T13:30:00+02:00\n");
+}
+
+/// A value shaped like an offset is answered as one, so a missing sign is
+/// not reported as an unknown zone; anything else that is not a zone is,
+/// and the message says what else -t takes.
+#[test]
+fn twelve_hour_tells_a_malformed_offset_from_an_unknown_zone() {
+    let refused = |clock: &str| {
+        let done = csvdt().args([&format!("-t0,{clock}")]).write_stdin("x\n").output().unwrap();
+        assert_eq!(done.status.code(), Some(100), "{clock}");
+        String::from_utf8(done.stderr).unwrap()
+    };
+    let offset = refused("0200");
+    assert!(offset.contains("expects a UTC offset like +02:00"), "{offset}");
+    let zone = refused("Stockholm");
+    assert!(zone.contains("'--twelve-hour' names the zone 'Stockholm'"), "{zone}");
+    assert!(zone.contains("Did you mean Europe/Stockholm?"), "{zone}");
+    assert!(zone.contains("also takes a UTC offset like +02:00, or the word local"), "{zone}");
+}
+
 #[test]
 fn no_conversion_but_local_reads_the_zone() {
     /// The page's ENVIRONMENT section promises the zone reaches -l and reaches
@@ -9938,7 +10021,7 @@ fn twelve_hour_refuses_a_clock_it_does_not_know() {
         .assert()
         .failure()
         .code(100)
-        .stderr(predicate::str::contains("+02:00, -0600, or Z, or the word local"));
+        .stderr(predicate::str::contains("a UTC offset like +02:00, or the word local"));
 }
 
 #[test]
@@ -9949,7 +10032,7 @@ fn twelve_hour_rejects_a_value_missing_the_comma() {
         .assert()
         .failure()
         .code(100)
-        .stderr(predicate::str::contains("<column>,<offset> or <column>,local"));
+        .stderr(predicate::str::contains("<column>,<offset>, <column>,local or <column>,<zone>"));
 }
 
 #[test]
@@ -10188,6 +10271,6 @@ fn offset_messages_name_the_offset_for_what_it_is_and_quote_a_malformed_one() {
     let clock = refused(&["-t0,+15:00"]);
     assert!(clock.contains("'--twelve-hour' offset +15:00 is not a real UTC offset"), "{clock}");
     assert!(refused(&["-o0,+1:00"]).contains("like +02:00, -0600, or Z, but got \"+1:00\""));
-    assert!(refused(&["-t0,+1:00"]).contains("or the word local, but got \"+1:00\""));
-    assert!(refused(&["-t0,"]).contains("or the word local, but got \"\""));
+    assert!(refused(&["-t0,+1:00"]).contains("or a zone like Europe/Helsinki, but got \"+1:00\""));
+    assert!(refused(&["-t0,"]).contains("or a zone like Europe/Helsinki, but got \"\""));
 }
