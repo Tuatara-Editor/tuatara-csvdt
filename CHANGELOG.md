@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- The help for `-i/--insert` says that its column only places the result
+  and need not be the column the action reads: `-r3 -i4,replace` reads
+  column 3 and writes over column 4. Short help (`-h`) now says so too.
+
 ## 1.4.0
 
 - `-l/--local COLUMN,ZONE` converts to the clock of the zone named, such
