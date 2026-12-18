@@ -74,8 +74,10 @@ The zone can also be named in the command, -l0,ZONE and -t0,ZONE, in place
 of TZ. Each is run with TZ set to another zone and must write exactly what
 the TZ run wrote, so what is held of one is held of the other, and a named
 zone passed over for TZ would show. -t0,ZONE,Z, read on the zone and written
-in UTC, must name the instant the TZ run named, on +00:00, and be parse_err
-where it was.
+in UTC, must name the instant the TZ run named, on +00:00. Where the TZ run
+wrote parse_err, it must too, unless the reading was settled on an offset
+that is not whole minutes: the TZ run cannot write that offset, but UTC can
+write the instant, which must then be the reading less Python's offset.
 
 The zones are the ones both sides know, since csvdt refuses a zone its own
 data lacks and Python cannot referee one it lacks either.
@@ -188,17 +190,25 @@ def agrees_when_named(rows, zone, action, from_tz, bad):
     return agreed
 
 
-def same_instant_in_utc(rows, zone, from_tz, bad):
-    """Run -t0,ZONE,Z on ROWS and count the rows naming the instant FROM_TZ,
-    the TZ run's output, names, on +00:00, or parse_err where it has
-    parse_err. A row written otherwise is added to BAD."""
+def same_instant_in_utc(rows, readings, here, zone, from_tz, bad):
+    """Run -t0,ZONE,Z on ROWS, the 12-hour forms of READINGS, and count the
+    rows naming the instant FROM_TZ, the TZ run's output, names, on +00:00.
+    Where FROM_TZ has parse_err the row must be parse_err too, unless HERE,
+    ZONE's rules in Python, settles the reading on an offset that is not
+    whole minutes; then it must be the reading less that offset, in UTC.
+    A row written otherwise is added to BAD."""
     produced = run(rows, "Pacific/Chatham", f"-t0,{zone},Z")
     if produced is None:
         bad.append((zone, "-", f"the -t0,{zone},Z run failed", ""))
         return 0
     agreed = 0
-    for row, in_utc, by_tz in zip(rows, produced, from_tz):
-        if by_tz == "parse_err" or in_utc == "parse_err":
+    for row, reading, in_utc, by_tz in zip(rows, readings, produced, from_tz):
+        offset = settled_offset(reading, here)
+        if by_tz == "parse_err" and offset is not None and offset.total_seconds() % 60:
+            want = (reading - offset).replace(tzinfo=timezone.utc)
+            fits = in_utc != "parse_err" and in_utc.endswith("+00:00") \
+                and datetime.fromisoformat(in_utc) == want
+        elif by_tz == "parse_err" or in_utc == "parse_err":
             fits = in_utc == by_tz
         else:
             written = datetime.fromisoformat(in_utc)
@@ -419,7 +429,7 @@ def main():
             bad.append((zone, "-", "the -t run failed", ""))
             continue
         named += agrees_when_named(clocks, zone, "-t0", produced, bad)
-        moved_on += same_instant_in_utc(clocks, zone, produced, bad)
+        moved_on += same_instant_in_utc(clocks, readings, here, zone, produced, bad)
         for reading, wrote in zip(readings, produced):
             want = settled_offset(reading, here)
             shown = f"-t {twelve_hour(reading)}"
