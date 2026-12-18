@@ -491,10 +491,10 @@ the UTF-16 check looks for the alternating pattern, not for any NUL at all.
 ## Time zones
 
 `-u/--utc` and `-o/--offset` are pure fixed-offset arithmetic and involve no
-time zone rules, so the bundled database version cannot affect them. `-l/--local`
-does use it. It takes the zone named after the comma, spelt in full as the
-database spells it, or else the zone in `TZ`, or the system's configured zone
-when `TZ` is unset:
+time zone rules, so the bundled database version cannot affect them.
+`-l/--local` does use it. It takes the zone named after the comma, spelt in
+full as the database spells it, or else the zone in `TZ`, or the system's
+configured zone when `TZ` is unset:
 
 ```bash
 $ printf '2026-12-01T13:30:00Z\n' | csvdt -l0,Europe/Helsinki
@@ -506,7 +506,7 @@ zone it fits:
 
 ```
 $ csvdt -H -p -l1,Helsinki log.csv
-csvdt: '--local' names the zone 'Helsinki', which is not in the IANA database
+csvdt: '--local' names the zone "Helsinki", which is not in the IANA database
 built into this binary (tzdata 2026f). Did you mean Europe/Helsinki? ...
 ```
 
@@ -686,10 +686,10 @@ $ csvdt -H -p -u0 log.csv | grep -c parse_err
 ```
 
 The marker is a word rather than an empty field on purpose: an empty field is
-invisible, and indistinguishable from one the source really left blank. The value
-that failed normally stays beside it in its own column, so you can see what
-tripped it; the exception is `-i replace`, which puts the marker where the value
-was.
+invisible, and indistinguishable from one the source really left blank. The
+value that failed normally stays beside it in its own column, so you can see
+what tripped it; the exception is `-i replace`, which puts the marker where the
+value was.
 
 ## `--comment` and the writer
 
