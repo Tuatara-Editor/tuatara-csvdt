@@ -554,6 +554,14 @@ $ printf '2026-10-25 1:30 AM\n2026-10-25 2:30 AM\n' | TZ=Europe/London csvdt -t0
 2026-10-25 2:30 AM,2026-10-25T02:30:00+00:00
 ```
 
+The result is written on the clock it was read from, unless a second one
+follows, in any of the same forms. Read as UTC, written on Stockholm's clock:
+
+```bash
+$ printf '2026/12/01 1:30 PM\n' | csvdt -t0,Z,Europe/Stockholm
+2026/12/01 1:30 PM,2026-12-01T14:30:00+01:00
+```
+
 `-u` and `-o` give one offset throughout, so their output sorts chronologically
 by construction. Build the timeline with those and use `-i/--insert` to keep an
 `-l` column beside it for reading.

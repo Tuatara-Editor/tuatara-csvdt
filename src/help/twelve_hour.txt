@@ -6,6 +6,13 @@ local for the zone a bare -l uses (-t1,local). So
 2026/01/10 1:30 PM with +01:00 is written
 2026-01-10T13:30:00+01:00.
 
+The result is written on the clock it was read from, unless a
+second clock follows after another comma, in any of the same
+forms: -t1,Z,Europe/Stockholm reads 2026/01/10 1:30 PM as UTC
+and writes 2026-01-10T14:30:00+01:00, Stockholm's clock at that
+moment. A zone written to takes its offset from its rules, as
+-l/--local does.
+
 The date is the year, month and day, separated by '/', '-' or
 '.', the same one both times, with the month and day in one
 digit or two: 2026/1/10, 2026-01-10 and 2026.01.10 all read, and

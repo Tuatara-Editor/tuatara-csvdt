@@ -427,6 +427,15 @@ impl TakenOn {
         let stamp = Stamp::new(clock, offset, leap);
         (!leap || leap_second_is_possible(stamp)).then_some(stamp)
     }
+
+    /// The same moment as STAMP read on this clock, or None where that clock
+    /// reads outside the years RFC3339 can write.
+    pub(crate) fn express(&self, stamp: Stamp) -> Option<Stamp> {
+        match self {
+            TakenOn::Offset(offset) => stamp.on_offset(*offset),
+            TakenOn::Zone(zone) => stamp.in_zone(zone),
+        }
+    }
 }
 
 /// The order of a date's year, month and day, which --date-order names for

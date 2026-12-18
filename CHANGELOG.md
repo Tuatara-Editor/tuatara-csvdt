@@ -8,6 +8,10 @@
   12-hour clock on a named zone the same way. The name is spelt in full as
   the IANA database spells it; a place on its own, such as `Helsinki`, is
   refused, and the message names the zone it fits.
+- `-t/--twelve-hour COLUMN,CLOCK,TO` writes the result on a second clock:
+  `-t0,Z,Europe/Stockholm` reads `2026/12/01 1:30 PM` as UTC and writes
+  `2026-12-01T14:30:00+01:00`. Both clocks take an offset, `local` or a
+  zone.
 
 ## 1.3.0
 

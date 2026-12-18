@@ -73,10 +73,13 @@ pub(crate) enum Action {
     /// -o/--offset, to the offset given.
     ToOffset(Offset),
     /// -t/--twelve-hour: a date and 12-hour time to RFC3339, read as taken
-    /// on the clock given, the date as --date-order and --century say.
+    /// on the clock given, the date as --date-order and --century say, and
+    /// written on the clock given after it, or on the one it was read from.
     FromTwelveHour {
         /// The clock the readings were taken on.
         clock: TakenOn,
+        /// The clock the result is written on, when it is not the one read.
+        to: Option<TakenOn>,
         /// The date's order, and the century of a two-digit year.
         date: DateForm,
     },
@@ -952,7 +955,7 @@ fn conversion_args() -> Vec<clap::Arg> {
             .required(false),
         clap::Arg::new("action_twelve_hour")
             .action(clap::ArgAction::Set)
-            .value_name("column,offset")
+            .value_name("column,clock[,to]")
             .help(help_summary(TWELVE_HOUR))
             .long_help(TWELVE_HOUR)
             .short('t')
@@ -1463,7 +1466,17 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
             .and_then(|word| resolve_value(&DATE_ORDERS, word))
             .unwrap_or_default();
         let century = matches.get_one::<String>("century").map(|value| parse_century(value)).transpose()?;
-        args.action = Action::FromTwelveHour { clock: parse_clock(clock_word)?, date: DateForm { order, century } };
+        // A zone name, an offset and the word local hold no comma, so a
+        // second one starts the clock the result is written on.
+        let (clock_word, to_word) = match clock_word.split_once(',') {
+            Some((clock_word, to_word)) => (clock_word, Some(to_word)),
+            None => (clock_word, None),
+        };
+        args.action = Action::FromTwelveHour {
+            clock: parse_clock(clock_word)?,
+            to: to_word.map(parse_clock).transpose()?,
+            date: DateForm { order, century },
+        };
     }
     // As for --round-seconds: clap's requirement goes when another action
     // conflicts with -t, and these would otherwise be quietly ignored.

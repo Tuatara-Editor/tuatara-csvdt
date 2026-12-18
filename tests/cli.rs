@@ -7573,6 +7573,51 @@ fn twelve_hour_reads_on_a_zone_the_command_names() {
                  2026/07/01 1:30 PM,2026-07-01T13:30:00+02:00\n");
 }
 
+/// A second clock after the first is the one the result is written on: read
+/// as UTC and shown on Stockholm's clock, as `date` gives it, and back the
+/// other way. A reading the first clock does not settle stays parse_err.
+#[test]
+fn twelve_hour_writes_on_a_second_clock_when_one_is_named() {
+    csvdt()
+        .args(["-t0,Z,Europe/Stockholm"])
+        .env("TZ", "Not/AZone")
+        .write_stdin("2026/12/01 1:30 PM\n2026/07/01 1:30 PM\n")
+        .assert()
+        .success()
+        .stdout("2026/12/01 1:30 PM,2026-12-01T14:30:00+01:00\n\
+                 2026/07/01 1:30 PM,2026-07-01T15:30:00+02:00\n");
+    csvdt()
+        .args(["-t0,Europe/Stockholm,-05:00"])
+        .write_stdin("2026/12/01 1:30 PM\n2026/03/29 2:30 AM\n")
+        .assert()
+        .success()
+        .stdout("2026/12/01 1:30 PM,2026-12-01T07:30:00-05:00\n\
+                 2026/03/29 2:30 AM,parse_err\n");
+    csvdt()
+        .args(["-t0,+05:30,local"])
+        .env("TZ", "Europe/Helsinki")
+        .write_stdin("2026/12/01 1:30 PM\n")
+        .assert()
+        .success()
+        .stdout("2026/12/01 1:30 PM,2026-12-01T10:00:00+02:00\n");
+}
+
+/// The second clock is refused as the first is.
+#[test]
+fn twelve_hour_refuses_a_second_clock_it_does_not_know() {
+    for (to, says) in [
+        ("Helsinki", "Did you mean Europe/Helsinki?"),
+        ("+15:00", "'--twelve-hour' offset +15:00 is not a real UTC offset"),
+        ("", "but got \"\""),
+    ] {
+        let done = csvdt().args([&format!("-t0,Z,{to}")]).write_stdin("x\n").output().unwrap();
+        assert_eq!(done.status.code(), Some(100), "{to}");
+        assert!(done.stdout.is_empty(), "{to}");
+        let message = String::from_utf8(done.stderr).unwrap();
+        assert!(message.contains(says), "{message}");
+    }
+}
+
 /// A value shaped like an offset is answered as one, so a missing sign is
 /// not reported as an unknown zone; anything else that is not a zone is,
 /// and the message says what else -t takes.

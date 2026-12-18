@@ -73,7 +73,9 @@ in offset is excused between releases as above.
 The zone can also be named in the command, -l0,ZONE and -t0,ZONE, in place
 of TZ. Each is run with TZ set to another zone and must write exactly what
 the TZ run wrote, so what is held of one is held of the other, and a named
-zone passed over for TZ would show.
+zone passed over for TZ would show. -t0,ZONE,Z, read on the zone and written
+in UTC, must name the instant the TZ run named, on +00:00, and be parse_err
+where it was.
 
 The zones are the ones both sides know, since csvdt refuses a zone its own
 data lacks and Python cannot referee one it lacks either.
@@ -183,6 +185,28 @@ def agrees_when_named(rows, zone, action, from_tz, bad):
             agreed += 1
         else:
             bad.append((zone, row, by_name, f"TZ={zone} {action} wrote {by_tz}"))
+    return agreed
+
+
+def same_instant_in_utc(rows, zone, from_tz, bad):
+    """Run -t0,ZONE,Z on ROWS and count the rows naming the instant FROM_TZ,
+    the TZ run's output, names, on +00:00, or parse_err where it has
+    parse_err. A row written otherwise is added to BAD."""
+    produced = run(rows, "Pacific/Chatham", f"-t0,{zone},Z")
+    if produced is None:
+        bad.append((zone, "-", f"the -t0,{zone},Z run failed", ""))
+        return 0
+    agreed = 0
+    for row, in_utc, by_tz in zip(rows, produced, from_tz):
+        if by_tz == "parse_err" or in_utc == "parse_err":
+            fits = in_utc == by_tz
+        else:
+            written = datetime.fromisoformat(in_utc)
+            fits = written == datetime.fromisoformat(by_tz) and in_utc.endswith("+00:00")
+        if fits:
+            agreed += 1
+        else:
+            bad.append((zone, row, in_utc, f"-t0,{zone},Z where TZ={zone} -t0,local wrote {by_tz}"))
     return agreed
 
 
@@ -317,7 +341,7 @@ def main():
     host_release, bundled_release = host_tzdata_release(), bundled_tzdata_release()
     excused = releases_differ(host_release, bundled_release)
     bad, releases = [], []
-    compared = moved = old = refused = read_back = unsettled = named = 0
+    compared = moved = old = refused = read_back = unsettled = named = moved_on = 0
 
     for zone in zones:
         here = ZoneInfo(zone)
@@ -395,6 +419,7 @@ def main():
             bad.append((zone, "-", "the -t run failed", ""))
             continue
         named += agrees_when_named(clocks, zone, "-t0", produced, bad)
+        moved_on += same_instant_in_utc(clocks, zone, produced, bad)
         for reading, wrote in zip(readings, produced):
             want = settled_offset(reading, here)
             shown = f"-t {twelve_hour(reading)}"
@@ -427,7 +452,8 @@ def main():
           f"readings against Python, {refused} refused for a sub-minute "
           f"offset, {read_back} 12-hour readings placed as Python places "
           f"them and {unsettled} refused in a gap or fold, {named} rows "
-          f"written the same with the zone named, {len(bad)} "
+          f"written the same with the zone named, {moved_on} written on UTC "
+          f"naming the same instant, {len(bad)} "
           f"divergences; rules read from {source}")
     if releases:
         print(f"local: {len(releases)} offsets differ because the releases do, "
