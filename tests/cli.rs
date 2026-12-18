@@ -7559,6 +7559,47 @@ fn local_refuses_a_zone_not_spelt_in_full_and_names_the_one_it_fits() {
     }
 }
 
+/// The Etc/GMT zones turn the sign round: Etc/GMT+2 is two hours behind UTC.
+/// Someone writing GMT+2 means two hours ahead, so pointing them at
+/// Etc/GMT+2 would lead to a clock four hours from the one meant. No such
+/// hint is given, and the message says why and names the offset form.
+#[test]
+fn a_gmt_offset_written_as_a_zone_is_not_steered_to_the_reversed_etc_zone() {
+    for (option, name) in [("-l0", "GMT+2"), ("-l0", "gmt-5"), ("-l0", "UTC+3"), ("-l0", "etc/gmt+2"),
+                           ("-t0", "GMT+2"), ("-t0,Z", "GMT+2")] {
+        let done = csvdt()
+            .args([&format!("{option},{name}")])
+            .write_stdin("x\n")
+            .output()
+            .unwrap();
+        assert_eq!(done.status.code(), Some(100), "{option},{name}");
+        let message = String::from_utf8(done.stderr).unwrap();
+        assert!(!message.contains("Did you mean"), "{message}");
+        assert!(message.contains("turn the sign round"), "{message}");
+        assert!(message.contains("+02:00"), "{message}");
+    }
+    // The zone itself, spelt in full, is still taken, and means what IANA says.
+    csvdt()
+        .args(["-H", "-p", "-l0,Etc/GMT+2", "-i0,replace"])
+        .write_stdin("t\n2024-07-01T12:00:00Z\n")
+        .assert()
+        .success()
+        .stdout("to_local\n2024-07-01T10:00:00-02:00\n");
+}
+
+/// A leap second read on one clock keeps its :60 when written on another,
+/// and a result the second clock would put past year 9999 is parse_err.
+#[test]
+fn twelve_hour_carries_a_leap_second_and_the_year_edge_to_the_second_clock() {
+    csvdt()
+        .args(["-t0,Z,Asia/Kolkata"])
+        .write_stdin("2016/12/31 11:59:60 PM\n9999/12/31 11:00 PM\n")
+        .assert()
+        .success()
+        .stdout("2016/12/31 11:59:60 PM,2017-01-01T05:29:60+05:30\n\
+                 9999/12/31 11:00 PM,parse_err\n");
+}
+
 /// -t reads a clock on a zone the command names, by that zone's rules, as
 /// `date` does with TZ set. TZ itself is not read.
 #[test]

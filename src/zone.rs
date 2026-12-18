@@ -52,15 +52,40 @@ pub(crate) fn named_zone(option: &str, name: &str, also: &str) -> Result<TimeZon
     if let Some(zone) = bundled_zone(name) {
         return Ok(zone);
     }
-    let spelling = match zone_suggestion(name) {
-        Some(full) => format!("Did you mean {full}? A zone is named in full, as the database spells it."),
-        None => "A zone is named in full, as the database spells it, like Europe/Helsinki.".to_string(),
+    let spelling = if is_offset_after_gmt(name) {
+        "The Etc/GMT zones turn the sign round, Etc/GMT+2 being two hours behind UTC, so a \
+         fixed offset is better given as one, like +02:00, to -o/--offset or to -t/--twelve-hour."
+            .to_string()
+    } else {
+        match zone_suggestion(name) {
+            Some(full) => format!("Did you mean {full}? A zone is named in full, as the database spells it."),
+            None => "A zone is named in full, as the database spells it, like Europe/Helsinki.".to_string(),
+        }
     };
     Err(Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
         "'{option}' names the zone '{}', which is not in the IANA database \
          built into this binary (tzdata {}). {spelling} Check the spelling, or \
          use a newer build if the zone is newer than this one{also}",
         shown(name), jiff_tzdb::VERSION))))
+}
+
+/// Whether NAME is GMT or UTC followed by a sign and a digit, in any case,
+/// with or without "Etc/" before it: an offset written as a zone name, such
+/// as GMT+2. The Etc/GMT zone of that name has the opposite sign, so it is
+/// never suggested for one.
+fn is_offset_after_gmt(name: &str) -> bool {
+    let name = name.trim();
+    let name = match name.get(..4) {
+        Some(area) if area.eq_ignore_ascii_case("etc/") => &name[4..],
+        _ => name,
+    };
+    let Some((base, rest)) = name.split_at_checked(3) else {
+        return false;
+    };
+    let mut rest = rest.chars();
+    (base.eq_ignore_ascii_case("gmt") || base.eq_ignore_ascii_case("utc"))
+        && matches!(rest.next(), Some('+' | '-'))
+        && rest.next().is_some_and(|digit| digit.is_ascii_digit())
 }
 
 /// The one zone NAME could have meant, if exactly one fits: the zone of
