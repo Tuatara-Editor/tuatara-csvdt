@@ -2675,7 +2675,7 @@ fn the_help_files_fit_the_column_the_manual_page_leaves_them() {
 
 #[test]
 fn the_first_line_naming_an_option_is_that_option_s_own_entry() {
-    // The Emacs front end scrapes --help when --list-options is not there to
+    // A front end scrapes --help when --list-options is not there to
     // read, and takes the first line naming an option as that option's
     // entry, since csvdt's own prose names options and a wrapped line can
     // start with one. So a line of help text beginning '--help' becomes the
@@ -2901,7 +2901,7 @@ fn the_short_help_leaves_out_the_reference_material_and_says_where_it_went() {
     );
     for text in [&short, &long] {
         assert!(
-            text.contains("https://github.com/YardQuit/csvdt"),
+            text.contains("https://github.com/Tuatara-Editor/tuatara-csvdt"),
             "a help form names nowhere to go next",
         );
     }

@@ -8,4 +8,4 @@ install one. The page also carries what an option's help
 cannot -- the environment csvdt reads, the files it writes,
 and what to reach for when csvdt is the wrong tool. Everything
 else, from installing it to wrapping it in an editor, is at
-<https://github.com/YardQuit/csvdt>
+<https://github.com/Tuatara-Editor/tuatara-csvdt>

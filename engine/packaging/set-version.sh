@@ -2,10 +2,8 @@
 # Sets csvdt's version everywhere it is written down.
 #
 # The version lives in three places that are checked (Cargo.toml, with the
-# entry for the package in Cargo.lock, the Emacs package's header, and the
-# RPM spec) and in a handful of README lines that are not. Bumping only the
-# first is caught by CI, eventually, on the leg that runs the Emacs suite or
-# builds the RPM; the README lines are caught by nobody and simply go on
+# entry for the package in Cargo.lock, and the RPM spec) and in a handful of README lines that are not. Bumping only the
+# first is caught by CI, eventually, on the leg that builds the RPM; the README lines are caught by nobody and simply go on
 # naming the last release.
 #
 #   packaging/set-version.sh 1.3.0
@@ -50,11 +48,10 @@ echo "== $old -> $new"
 # The old version as a pattern: its dots are literal, not "any character".
 old_re=$(printf '%s' "$old" | sed 's/[.]/\\./g')
 
-# The three that are checked. Each is matched by its own field rather than
+# The two that are checked. Each is matched by its own field rather than
 # by the version string, so a line that merely mentions the old version
 # cannot be hit by accident.
 sed -i "s/^version = \"$old_re\"/version = \"$new\"/" Cargo.toml
-sed -i "s/^;; Version: .*/;; Version: $new/" emacs/csvdt.el
 # Cargo.lock names the package's own version, and --locked builds refuse a
 # lock that disagrees with Cargo.toml. Offline: only this entry changes.
 cargo update --workspace --offline >/dev/null 2>&1 \
@@ -94,7 +91,6 @@ sed -i "0,/^## Unreleased$/s//## $new/" CHANGELOG.md
 echo
 echo "== where it now says $new"
 grep -n "^version = \"$new\"" Cargo.toml | sed 's/^/   Cargo.toml:/'
-grep -n "^;; Version: $new" emacs/csvdt.el | sed 's/^/   emacs\/csvdt.el:/'
 grep -n "^Version: *$new" packaging/rpm/csvdt.spec | sed 's/^/   packaging\/rpm\/csvdt.spec:/'
 { grep -Fc "$new" README.md packaging/rpm/README.md || true; } | sed 's/^/   mentions in /'
 
@@ -108,7 +104,7 @@ echo "   a statement about an earlier release now names this one instead."
 # or a place this script does not know about, which is worth seeing.
 echo
 echo "== still says $old (history below %changelog and in released sections is expected)"
-grep -rnF "$old" --include='*.toml' --include='*.md' --include='*.el' \
+grep -rnF "$old" --include='*.toml' --include='*.md' \
     --include='*.spec' . 2>/dev/null \
     | grep -v '^./target' | grep -v '^./Cargo.lock' | sed 's/^/   /' || true
 
@@ -119,6 +115,5 @@ echo "                               RPM workflow fails without"
 echo "   CHANGELOG.md              -- the heading moved, but the paragraph under"
 echo "                               it still reads as though $new were unreleased"
 echo
-echo "   then: cargo build --release && emacs/run-tests.sh   (the Emacs suite"
-echo "   fails if csvdt.el's header has drifted from the crate, and the RPM"
-echo "   workflow fails if the spec has)"
+echo "   then: cargo build --release   (the RPM workflow fails if the spec has"
+echo "   drifted from the crate)"

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The Emacs front end now lives in its own repository,
+  https://github.com/YardQuit/emacs-csvdt, and the emacs-csvdt RPM is no
+  longer built here.
+- csvdt's home is now https://github.com/Tuatara-Editor/tuatara-csvdt.
+
 ## 1.4.1
 
 - The help for `-i/--insert` says that its column only places the result

@@ -1,7 +1,7 @@
 # Builds csvdt for Linux, macOS and Windows from the newest released
 # version, on the first of every month and whenever a version is tagged.
 #
-# It builds a tag rather than master, and master has no package track at
+# It builds a tag rather than main, and main has no package track at
 # all. What an analyst cites in a report should be a release, and a rolling
 # build of unreleased code is the opposite of that, so the only thing this
 # workflow ever compiles is the newest version tag.
@@ -73,6 +73,10 @@ jobs:
   # month boundary.
   meta:
     name: What this run builds
+    # Only the home repository publishes. A fork that pushes a version tag
+    # would otherwise build and try to publish releases of its own; every
+    # other job needs this one, so they are skipped with it.
+    if: github.repository == 'Tuatara-Editor/tuatara-csvdt'
     runs-on: ubuntu-latest
     # Every job has a timeout, because GitHub's six-hour default would
     # otherwise apply to all of them, across four platforms, for a workflow
@@ -85,6 +89,11 @@ jobs:
       sha: ${{ steps.id.outputs.sha }}
       metadata: ${{ steps.id.outputs.metadata }}
       built: ${{ steps.id.outputs.built }}
+    # The program is in engine/. The helper scripts are checked out beside it
+    # under ci/ and reached through GITHUB_WORKSPACE.
+    defaults:
+      run:
+        working-directory: engine
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -173,7 +182,7 @@ jobs:
       # Cargo.lock describes every target's dependencies, not the host's, so
       # one update serves all four.
       - name: Update the time zone database crate
-        run: python3 ci/.github/scripts/update-tzdata.py
+        run: python3 "$GITHUB_WORKSPACE/ci/.github/scripts/update-tzdata.py"
 
       # The lock as it now stands is checked against the RustSec advisory
       # database before any leg builds it or anything is published. A known
@@ -182,12 +191,12 @@ jobs:
       # listed with reasons in .github/audit-ignore. The tool is installed at
       # a pinned version and the database is fetched afresh by every run.
       - name: Audit the dependency set
-        run: ci/.github/scripts/audit.sh
+        run: $GITHUB_WORKSPACE/ci/.github/scripts/audit.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-set
-          path: Cargo.lock
+          path: engine/Cargo.lock
           retention-days: 7
 
   build:
@@ -233,12 +242,16 @@ jobs:
     env:
       CSVDT_BUILD_METADATA: ${{ needs.meta.outputs.metadata }}
 
+    defaults:
+      run:
+        working-directory: engine
+
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           # The commit meta resolved, not the one the run was triggered
           # from. On a schedule those differ by every commit since the
-          # release; taking the default would build master and stamp it with
+          # release; taking the default would build main and stamp it with
           # the released version's number.
           ref: ${{ needs.meta.outputs.sha }}
           # Nothing here pushes, and a token left in .git/config is readable
@@ -316,6 +329,7 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: dependency-set
+          path: engine
 
       # Only meaningful where the built binary can actually execute. The
       # test that pins the bundled tzdata release is there to catch an update
@@ -350,14 +364,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: csvdt-${{ matrix.target }}
-          path: staged/
+          path: engine/staged/
           retention-days: 7
 
   # checks/run-checks.sh says in its own header that it is meant to be run
   # before a release rather than on every commit. This job runs it, so the
-  # nineteen differential checks (a second implementation of the timestamp,
-  # duration and column behaviour, the README's worked examples, and three
-  # Emacs ones) are run for every release and not only by hand.
+  # differential checks (a second implementation of the timestamp, duration
+  # and column behaviour, and the README's worked examples) are run for every
+  # release and not only by hand.
   #
   # Against the Linux binary the build job produced, the one that is
   # published, and not a rebuild of its own: a check that built its
@@ -365,12 +379,15 @@ jobs:
   #
   # Between build and release, so a draw that finds something stops the
   # publish rather than being read afterwards. Its own job because it needs
-  # python3 and emacs, which the matrix builds do not.
+  # python3, which the matrix builds do not.
   checks:
     name: Differential checks
     needs: [meta, build]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: engine
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -381,7 +398,7 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: csvdt-x86_64-unknown-linux-musl
-          path: binary
+          path: engine/binary
 
       # An artifact does not keep the executable bit. The binary is also
       # given the name the README and the help call it by, because the
@@ -392,15 +409,12 @@ jobs:
           mv binary/csvdt-x86_64-unknown-linux-musl binary/csvdt
           chmod +x binary/csvdt
 
-      - name: Install what the checks compare against
-        run: sudo apt-get update && sudo apt-get install -y emacs-nox
-
       # A second seed as well as the default: every check is seeded so that a
       # failure repeats, which also means one seed is one draw of generated
       # input. Two costs a minute and doubles what the release was shown.
       - name: Run the checks
         env:
-          CSVDT: ${{ github.workspace }}/binary/csvdt
+          CSVDT: ${{ github.workspace }}/engine/binary/csvdt
         run: |
           ./checks/run-checks.sh
           SEED=1 ./checks/run-checks.sh
@@ -413,6 +427,9 @@ jobs:
     # The only job that writes: it is the one that publishes.
     permissions:
       contents: write
+    defaults:
+      run:
+        working-directory: engine
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -439,7 +456,7 @@ jobs:
 
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          path: downloaded
+          path: engine/downloaded
 
       - name: Collect binaries
         id: collect
@@ -488,7 +505,7 @@ jobs:
           for dir in downloaded/csvdt-*/; do
             target=$(basename "$dir")
             target="${target#csvdt-}"
-            python3 ci/.github/scripts/third-party-licences.py \
+            python3 "$GITHUB_WORKSPACE/ci/.github/scripts/third-party-licences.py" \
               "$target" "licences/$target.txt" \
               --rust-std "$dir/rust-std-$target"
           done
@@ -688,7 +705,7 @@ jobs:
 
           \`THIRD-PARTY-LICENSES.txt\` holds the licence texts of the crates and the Rust standard library compiled into the binaries, as the licences require (one \`THIRD-PARTY-LICENSES-<target>.txt\` per platform when the platforms use different crates or standard library notices). Keep it with the binary if you pass the binary on.
 
-          Verify a download against \`SHA256SUMS\` before use, then install it under the name it is invoked by. The assets carry a target triple because this page holds every platform, but the command is \`csvdt\` -- what the documentation and the Emacs front end both call it:
+          Verify a download against \`SHA256SUMS\` before use, then install it under the name it is invoked by. The assets carry a target triple because this page holds every platform, but the command is \`csvdt\` -- what the documentation and the Tuatara package call it:
 
           \`\`\`
           sha256sum -c SHA256SUMS --ignore-missing
@@ -908,7 +925,7 @@ jobs:
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" \
               --title "csvdt $tag" \
-              --notes "See CHANGELOG.md for what changed in $tag." || true
+              --notes "See engine/CHANGELOG.md for what changed in $tag." || true
           fi
 
           for asset in $(cd archive && ls); do

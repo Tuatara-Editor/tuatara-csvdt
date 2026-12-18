@@ -10,24 +10,12 @@ come out as the source had it or be marked as one that could not be converted.
 ### Fedora
 
 ```bash
-sudo dnf install https://github.com/YardQuit/csvdt/releases/download/rpm-release/csvdt.x86_64.rpm
+sudo dnf install https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/rpm-release/csvdt.x86_64.rpm
 ```
 
 That is the whole install: `/usr/bin/csvdt`, and `man csvdt` works. The
 licence texts of the crates built into the binary are installed with the
 package, in `/usr/share/licenses/csvdt/LICENSE.dependencies`.
-
-The Emacs front end is a separate and optional package, `emacs-csvdt.noarch.rpm`
-from the same release, which autoloads itself rather than costing every
-start-up a load. Name it in the same command as `csvdt`: it requires that
-exact version-release, and given as a URL rather than out of a repository
-there is nowhere for `dnf` to resolve that from.
-
-```bash
-sudo dnf install \
-  https://github.com/YardQuit/csvdt/releases/download/rpm-release/csvdt.x86_64.rpm \
-  https://github.com/YardQuit/csvdt/releases/download/rpm-release/emacs-csvdt.noarch.rpm
-```
 
 The packages are built from [`packaging/rpm/`](packaging/rpm/) in whatever
 Fedora is current that day, and the release holds one generation:
@@ -37,7 +25,7 @@ Fedora is current that day, and the release holds one generation:
 tagged and again each month so the time zone database compiled into it does
 not go stale.
 
-There is no package built from `master`. What an analyst installs to produce a
+There is no package built from `main`. What an analyst installs to produce a
 result should be a release, so a release is the only thing that gets packaged.
 
 Only the current Fedora is served; [the packaging
@@ -86,12 +74,11 @@ had on one of them, that is written down rather than left to be discovered.
 
 Those names carry a target triple because one release page holds every
 platform. **The installed command is `csvdt`**: every example below calls it
-that, as does the Emacs front end, whose `csvdt-executable` looks up `csvdt`
-on `PATH` by default. So rename it on the way in, after checking it, since
+that, as do the front ends, which look up `csvdt` on `PATH` by default. So rename it on the way in, after checking it, since
 `SHA256SUMS` lists the assets under their published names:
 
 ```bash
-base=https://github.com/YardQuit/csvdt/releases/download/release
+base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
 curl -LO $base/csvdt-x86_64-unknown-linux-musl
 curl -LO $base/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
@@ -200,7 +187,7 @@ The current published build reports itself in a plain-text asset, so this is one
 request with nothing to parse:
 
 ```bash
-curl -sL https://github.com/YardQuit/csvdt/releases/download/release/VERSION
+curl -sL https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release/VERSION
 ```
 
 That is byte-for-byte what `csvdt --version` prints for that build, so comparing
@@ -215,12 +202,12 @@ For the full provenance of a build (commit, compiler, and a hash of the
 resolved dependency set):
 
 ```bash
-curl -sL https://github.com/YardQuit/csvdt/releases/download/release/BUILD-INFO
+curl -sL https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release/BUILD-INFO
 ```
 
 ## Releases
 
-Only a released version is ever built. `master` has no binaries and no
+Only a released version is ever built. `main` has no binaries and no
 packages: what an analyst installs to produce a result should be a release.
 
 The newest release is rebuilt on the first of each month, because `-l/--local`
@@ -767,24 +754,17 @@ The `separator` field is the part `--help` can't express machine-readably:
 `--flexible` is the only option whose value must be joined with `=`, and a
 wrapper that emitted `-f fix` would hand csvdt a filename instead.
 
-[`emacs/`](emacs/) is a worked example: an Emacs front end that names one
-csvdt option, `--lines`. A run on a region, a rectangle or banked lines gives
-csvdt the whole buffer and the lines selected, and csvdt widens them to whole
-records, reading the header, comment lines and quoted newlines as it would in
-any run, then says which lines it took, which the front end shows. Nothing in
-the front end reads the buffer as CSV. Everything else is discovered from the
-binary, so the front end needs no change when csvdt gains an option. A test
-holds `--lines` to an option csvdt still reports, and another asserts no
-second name has crept in.
-
-The front end for the Tuatara editor works the same way, naming only
-`--lines` and needing csvdt 1.2.0 or newer, and lives with Tuatara's own
-packages, in
-[Tuatara-Editor/tuatara-packages](https://github.com/Tuatara-Editor/tuatara-packages):
-
-```lisp
-(load-package "csvdt" :source "tuatara-packages")
-```
+The Tuatara package, [`csvdt.lisp`](../csvdt.lisp) at the root of this
+repository, is a worked example: an editor front end that names one csvdt
+option, `--lines`. A run on a selection gives csvdt the whole buffer and the
+lines selected, and csvdt widens them to whole records, reading the header,
+comment lines and quoted newlines as it would in any run, then says which
+lines it took, which the front end shows. Nothing in the front end reads the
+buffer as CSV. Everything else is discovered from the binary, so the front end
+needs no change when csvdt gains an option. A test holds `--lines` to an
+option csvdt still reports, and another asserts no second name has crept in.
+An Emacs front end, built the same way, is at
+[YardQuit/emacs-csvdt](https://github.com/YardQuit/emacs-csvdt).
 
 ## Piping
 
@@ -839,8 +819,8 @@ cargo build --release
 cargo test
 ```
 
-`cargo test` and the Emacs suites in [`emacs/`](emacs/) run in CI on every pull
-request, and on `master`. The Rust tests run on Linux, macOS and Windows, since
+`cargo test` runs in CI on every pull request that touches `engine/`, and on
+`main`. The Rust tests run on Linux, macOS and Windows, since
 `-l/--local` reads `TZ` on Unix and not on Windows and the two genuinely differ.
 
 [`checks/`](checks/) holds a separate set, not run on pull requests. The
@@ -860,11 +840,10 @@ parsing, conversion, or which records a selection covers.
 
 ## Cutting a release
 
-The version is written down in three places that are checked (`Cargo.toml`,
-the `Version:` header in [`emacs/csvdt.el`](emacs/csvdt.el), and `Version:` in
-the [RPM spec](packaging/rpm/csvdt.spec)) and in a handful of README lines
-that are not. Bumping only the first is caught by CI eventually, on whichever
-leg runs the Emacs suite or builds the RPM; the README lines are caught by
+The version is written down in two places that are checked (`Cargo.toml`
+and `Version:` in the [RPM spec](packaging/rpm/csvdt.spec)) and in a handful
+of README lines that are not. Bumping only the first is caught by CI
+eventually, on the leg that builds the RPM; the README lines are caught by
 nobody and go on naming the previous release.
 
 ```bash
@@ -940,7 +919,8 @@ each binary, are published with the binaries as `THIRD-PARTY-LICENSES.txt`, or
 one file per platform; see [Prebuilt
 binary](#prebuilt-binary-any-linux-macos-windows). The Fedora package installs a
 list of them as `LICENSE.dependencies`. The file is made by
-[`.github/scripts/third-party-licences.py`](.github/scripts/third-party-licences.py)
-from the locked dependency set. To get it for a target yourself, run
-`.github/scripts/third-party-licences.py x86_64-unknown-linux-musl out.txt` in a
-checkout.
+[`.github/scripts/third-party-licences.py`](../.github/scripts/third-party-licences.py)
+at the top of the repository, from the locked dependency set. To get it for a
+target yourself, run
+`../.github/scripts/third-party-licences.py x86_64-unknown-linux-musl out.txt`
+in `engine/` of a checkout.

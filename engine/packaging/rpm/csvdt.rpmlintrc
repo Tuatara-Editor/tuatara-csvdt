@@ -20,3 +20,7 @@ addFilter(r"spelling-error .*'[Dd]urations'")
 # time: there is no URL it could have. rust2rpm's output carries the same
 # finding for the same reason.
 addFilter(r"invalid-url Source1:")
+
+# emacs-csvdt is obsoleted with nothing in its place: the front end left this
+# package for a repository of its own, and nothing here provides it any more.
+addFilter(r"obsolete-not-provided emacs-csvdt")

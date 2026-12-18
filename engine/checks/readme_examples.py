@@ -8,8 +8,7 @@ the lines shown under them.
 Examples drift in ways that are easy to miss: a message shown without the
 `csvdt: ` prefix every message carries, or a --version string pairing the
 program version of the source with the build metadata of a published binary
-that reports a different version. The Emacs README's examples are checked
-here too, since they are the same kind of claim about the same binary.
+that reports a different version.
 
 Examples reading a file the block does not create are skipped and counted,
 rather than passed over quietly: a green line here covers what it ran.
@@ -126,16 +125,6 @@ MESSAGE_EXAMPLES = [
      b"id,when,note\n7,2026-01-01T09:00:00+01:00,ok\n"
      b"8,2026-01-01T09:10:00+01:00,\"two\nlines\"\n"
      b"9,2026-01-01T10:30:00+01:00,ok\n", None),
-    # The Emacs front end strips csvdt's own prefix and says which status it
-    # exited with, so what it shows is csvdt's message either way.
-    ("emacs/README.md",
-     "csvdt exited 1: Specified column is out of bound: record 0 "
-     "(line: 1) has 2 field(s), counted from 0",
-     ["-u9"], b"a,b\n1,2\n", None),
-    ("emacs/README.md",
-     "csvdt exited 100: '--offset' target +15:00 is not a real UTC offset; "
-     "they run from -12:00 to +14:00",
-     ["-o0,+15:00"], b"a,b\n1,2\n", None),
 ]
 
 
@@ -258,7 +247,7 @@ def help_examples(temporary):
 def main():
     ran = skipped = 0
     bad = []
-    for path in ("README.md", "emacs/README.md"):
+    for path in ("README.md",):
         for where, command, shown in examples(os.path.join(harness.ROOT, path)):
             if (NEEDS_THE_WORLD.search(command)
                     or NEEDS_THAT_BUILD.search(command)

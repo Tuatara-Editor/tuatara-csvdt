@@ -4,8 +4,9 @@ version = "1.4.1"
 edition = "2024"
 authors = ["Michael A Jones <yardquit@pm.me>"]
 license = "GPL-3.0-or-later"
+repository = "https://github.com/Tuatara-Editor/tuatara-csvdt"
 # The differential checks are for working on csvdt, not for using it: they
-# need python3 and an Emacs of their own, and say nothing to somebody who
+# need python3 of their own, and say nothing to somebody who
 # installed the crate. Packaged they would only be weight. 'tests' stays, so
 # 'cargo test' still works from an unpacked crate; it reads no fixture files.
 exclude = ["checks/"]

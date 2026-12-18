@@ -8,7 +8,7 @@
 # brings it in and not on the first of the next month.
 #
 # An advisory is published on any day, so this also runs every Monday. It
-# audits master and the lock of the newest version tag, which is what people
+# audits main and the lock of the newest version tag, which is what people
 # have installed, and which the monthly build only looks at on the first.
 #
 # An advisory that does not apply is listed, with its reason, in
@@ -19,23 +19,29 @@ on:
   schedule:
     - cron: '17 5 * * 1'
   push:
-    branches: [master]
+    branches: [main]
     paths:
-      - 'Cargo.lock'
-      - 'Cargo.toml'
+      - 'engine/Cargo.lock'
+      - 'engine/Cargo.toml'
       - '.github/audit-ignore'
       - '.github/scripts/audit.sh'
       - '.github/workflows/audit.yml'
   pull_request:
     paths:
-      - 'Cargo.lock'
-      - 'Cargo.toml'
+      - 'engine/Cargo.lock'
+      - 'engine/Cargo.toml'
       - '.github/audit-ignore'
       - '.github/scripts/audit.sh'
       - '.github/workflows/audit.yml'
 
 permissions:
   contents: read
+
+# The program and its lock are in engine/; the script and the ignore list are
+# reached from the top of the checkout.
+defaults:
+  run:
+    working-directory: engine
 
 jobs:
   audit:
@@ -45,11 +51,11 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      # A change to the files above concerns master only; the tag's lock is
+      # A change to the files above concerns main only; the tag's lock is
       # audited on the schedule. The matrix is built here because a job's
       # `if` cannot read the matrix it belongs to.
       matrix:
-        which: ${{ github.event_name == 'schedule' && fromJSON('["master", "newest tag"]') || fromJSON('["master"]') }}
+        which: ${{ github.event_name == 'schedule' && fromJSON('["main", "newest tag"]') || fromJSON('["main"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -67,7 +73,7 @@ jobs:
             exit 1
           fi
           echo "auditing the lock of $tag"
-          git show "$tag:Cargo.lock" > Cargo.lock
+          git show "$tag:engine/Cargo.lock" > Cargo.lock
 
       - name: Audit
-        run: .github/scripts/audit.sh
+        run: ../.github/scripts/audit.sh

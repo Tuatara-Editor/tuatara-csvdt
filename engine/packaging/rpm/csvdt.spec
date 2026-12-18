@@ -12,7 +12,7 @@
 # Building it:
 #
 #     spectool -g csvdt.spec          # or fetch Source0 by hand
-#     cargo vendor --locked           # in an unpacked source tree
+#     cargo vendor --locked           # in engine/ of an unpacked source tree
 #     tar czf csvdt-1.4.1-vendor.tar.gz vendor/
 #     rpmbuild -ba csvdt.spec
 #
@@ -21,19 +21,10 @@
 # it states what the package should contain.
 
 %global crate csvdt
-%global forgeurl https://github.com/YardQuit/csvdt
-
-# emacs-filesystem owns the site-lisp directories but ships no rpm macros
-# naming them: on Fedora 44 it is five directories and nothing else, so
-# %%{_emacs_sitelispdir} and %%{_emacs_sitestartdir} are undefined in a build
-# root that has only it, and %%files then fails with "File must begin with /"
-# over the unexpanded macro. Defined here only when they are missing, and
-# from the directories emacs-filesystem itself owns, so this package installs
-# into paths another package is responsible for creating. Where the macros do
-# exist they win, so a release that puts site-lisp somewhere else is obeyed
-# rather than overridden.
-%{!?_emacs_sitelispdir:  %global _emacs_sitelispdir  %{_datadir}/emacs/site-lisp}
-%{!?_emacs_sitestartdir: %global _emacs_sitestartdir %{_emacs_sitelispdir}/site-start.d}
+%global forgeurl https://github.com/Tuatara-Editor/tuatara-csvdt
+# The source tarball is the whole repository, which holds the Tuatara package
+# beside the program; the program is its engine/ directory.
+%global srcdir tuatara-csvdt-%{version}
 
 Name:           csvdt
 Version:        1.4.1
@@ -53,9 +44,10 @@ Source0:        %{forgeurl}/archive/%{version}/%{crate}-%{version}.tar.gz
 Source1:        %{crate}-%{version}-vendor.tar.gz
 
 BuildRequires:  cargo-rpm-macros >= 24
-# Defines %%{_emacs_sitelispdir}, %%{_emacs_sitestartdir} and %%{_emacs_version}
-# for the front-end subpackage below.
-BuildRequires:  emacs-filesystem
+# The Emacs front end was a subpackage up to 1.4.1 and now lives in its own
+# repository, github.com/YardQuit/emacs-csvdt. It required this package at the
+# same version-release, so without this an update would stop on it.
+Obsoletes:      emacs-csvdt < 1.4.2
 # %%check renders the page and asks groff whether it is valid roff. The page
 # is generated from the option definitions, so nothing upstream of the build
 # can answer that: a help file gaining a character roff cannot read produces
@@ -82,30 +74,8 @@ Time zone rules come from an IANA database compiled into the binary rather
 than the host's, so the same TZ gives the same answer wherever it runs.
 'csvdt --version' reports which release is built in.
 
-%package -n emacs-csvdt
-Summary:        Emacs front end for csvdt
-BuildArch:      noarch
-Requires:       %{name} = %{version}-%{release}
-# Unversioned, where an Emacs add-on usually pins %%{_emacs_version}: that
-# pin exists for byte-compiled .elc files, which are tied to the Emacs they
-# were compiled by. This ships csvdt.el as source, so any Emacs that can read
-# it can load it: the package declares its own floor of 27.1 in the file
-# and has a check that holds it to it. What it needs from emacs-filesystem is
-# the directories, which do not move with the Emacs version.
-Requires:       emacs-filesystem
-
-%description -n emacs-csvdt
-Runs csvdt over an Emacs buffer, a region, or a set of lines banked by
-another package, and shows the result in a second buffer.
-
-The help it shows and the arguments it completes come from the binary itself,
-so a csvdt that gains an option is usable from Emacs with no change to this
-package. One option is named, --lines, which is how a run on part of the
-buffer tells csvdt which lines were selected; csvdt reads the buffer itself
-and widens the selection to whole records.
-
 %prep
-%autosetup -n %{crate}-%{version} -a1
+%autosetup -n %{srcdir}/engine -a1
 # Points cargo at the vendored crates rather than the network, which is what
 # a build root requires.
 %cargo_prep -v vendor
@@ -134,20 +104,6 @@ fi
 %install
 %cargo_install -- --locked
 install -Dpm0644 %{crate}.1 %{buildroot}%{_mandir}/man1/%{crate}.1
-
-install -Dpm0644 emacs/csvdt.el %{buildroot}%{_emacs_sitelispdir}/%{crate}.el
-install -dm0755 %{buildroot}%{_emacs_sitestartdir}
-cat > %{buildroot}%{_emacs_sitestartdir}/%{crate}-init.el <<'EOF'
-;; Autoloads only. Requiring the package outright would cost every Emacs
-;; start-up the load, for a tool most sessions never reach for.
-(autoload 'csvdt-run-dwim "csvdt" "Run csvdt on the banked lines and region." t)
-(autoload 'csvdt-run-buffer "csvdt" "Run csvdt on the whole buffer." t)
-(autoload 'csvdt-run-region "csvdt" "Run csvdt on the region." t)
-(autoload 'csvdt-run-banked "csvdt" "Run csvdt on the banked lines." t)
-(autoload 'csvdt-describe-run "csvdt" "Say what a run would cover." t)
-(autoload 'csvdt-help "csvdt" "Show csvdt's own --help." t)
-(autoload 'csvdt-version "csvdt" "Show which csvdt is installed." t)
-EOF
 
 %check
 # A package build may move the zone database on purpose, as the monthly one
@@ -194,12 +150,6 @@ fi
 %doc README.md CHANGELOG.md cargo-vendor.txt
 %{_bindir}/%{crate}
 %{_mandir}/man1/%{crate}.1*
-
-%files -n emacs-csvdt
-%license LICENSE
-%doc emacs/README.md
-%{_emacs_sitelispdir}/%{crate}.el
-%{_emacs_sitestartdir}/%{crate}-init.el
 
 %changelog
 * Fri Dec 18 2026 Michael A Jones <yardquit@pm.me> - 1.4.1-1

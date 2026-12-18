@@ -9,7 +9,7 @@
 #
 # One generation is kept, in a rolling release of its own: rpm-release is
 # the newest version tag, refreshed when a version is tagged and by the
-# monthly build. Master has no package track. What an analyst installs to
+# monthly build. Main has no package track. What an analyst installs to
 # produce a result should be a release, and a package built from unreleased
 # code is the opposite of that.
 #
@@ -29,23 +29,21 @@ name: RPM
 
 on:
   # No push trigger: a version tag starts the monthly build, which calls this
-  # workflow, and a push to master changes nothing anyone can install.
+  # workflow, and a push to main changes nothing anyone can install.
   # Every path the package is built out of, which includes the files its
   # %files section installs as documentation and licence: a change to one of
   # them is a change to the package. A change to anything else, such as the
   # tests or the checks, does not need Fedora's opinion.
   pull_request:
     paths:
-      - 'packaging/rpm/**'
+      - 'engine/packaging/rpm/**'
       - '.github/workflows/rpm.yml'
       - '.github/scripts/**'
-      - 'Cargo.toml'
-      - 'src/**'
-      - 'emacs/csvdt.el'
-      - 'emacs/README.md'
-      - 'README.md'
-      - 'CHANGELOG.md'
-      - 'LICENSE'
+      - 'engine/Cargo.toml'
+      - 'engine/src/**'
+      - 'engine/README.md'
+      - 'engine/CHANGELOG.md'
+      - 'engine/LICENSE'
   workflow_dispatch:
     inputs:
       publish:
@@ -110,25 +108,14 @@ jobs:
             rpm-build rpmdevtools rpmlint cargo cargo-rpm-macros \
             'dnf-command(builddep)' git-core findutils glibc-langpack-en
 
-      # The image is unpinned, so the log has to say what it actually was,
-      # and the Emacs subpackage installs into paths that come from a macro
-      # rather than from this spec, which is exactly the kind of thing that
-      # can move underneath it between releases.
+      # The image is unpinned, so the log has to say what it actually was.
       - name: What this Fedora is, and what it defines
         run: |
           cat /etc/fedora-release
           rpm --version
-          rpm -q emacs-filesystem
-          for m in _emacs_version _emacs_sitelispdir _emacs_sitestartdir \
-                   _rpmmacrodir rust_arches; do
+          for m in _rpmmacrodir rust_arches; do
             printf '%%%-22s %s\n' "$m" "$(rpm --eval "%{?$m}")"
           done
-          rpm -ql emacs-filesystem
-          # The spec defines the two site-lisp macros itself when they are
-          # missing. If some package does ship them, say which, so that
-          # fallback can be replaced with a BuildRequires on it.
-          dnf -q provides '/usr/lib/rpm/macros.d/macros.emacs' \
-            || echo 'no package ships /usr/lib/rpm/macros.d/macros.emacs'
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -154,14 +141,17 @@ jobs:
       # is to find out whether that change still produces a package. It
       # publishes nothing. Every other run packages the newest released
       # version, whatever ref the run was triggered from.
+      # From here on the program's directory: the steps below work in
+      # engine/, where the spec and the crate are.
       - name: What this run packages
         id: source
+        working-directory: engine
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
-          git config --global --add safe.directory "$PWD"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           if [ "${EVENT_NAME}" = 'pull_request' ]; then
             ref="${REF_NAME}"
             echo "checking the proposed change rather than a release"
@@ -225,6 +215,7 @@ jobs:
       # a tarball named for a version that is not the code inside it.
       - name: Check the spec and the crate agree on the version
         id: version
+        working-directory: engine
         run: |
           crate=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           spec=$(rpmspec -q --srpm --qf '%{version}\n' packaging/rpm/csvdt.spec)
@@ -242,6 +233,7 @@ jobs:
       # 'rpm -q --changelog csvdt' describes a release the package does not
       # contain.
       - name: Check the newest %changelog entry names this build
+        working-directory: engine
         run: |
           spec=packaging/rpm/csvdt.spec
           ver=$(rpmspec -q --srpm --qf '%{version}\n' "$spec")
@@ -267,6 +259,7 @@ jobs:
           esac
 
       - name: Assemble the sources the spec asks for
+        working-directory: engine
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PUBLISH: ${{ inputs.publish }}
@@ -274,9 +267,12 @@ jobs:
           v="${VERSION}"
           rpmdev-setuptree
 
-          # Source0 is the GitHub tarball of a tag. Here it is this commit,
-          # under the same prefix, so what gets packaged is what was pushed
-          # rather than what was last released.
+          # Source0 is the GitHub tarball of a tag: the whole repository
+          # under tuatara-csvdt-<version>/, with the program in engine/.
+          # Here it is this commit, made the same way from the top of the
+          # checkout (git archive run in engine/ would take engine/ alone),
+          # so what gets packaged is what was pushed rather than what was
+          # last released.
           #
           # Cargo.lock is the committed one, so the package is built from the
           # dependencies the version was released with. A run that publishes
@@ -287,18 +283,19 @@ jobs:
           # the licence summary and the crate manifest the package ships
           # describe the build it contains.
           if [ "${PUBLISH}" = true ]; then
-              python3 ci/.github/scripts/update-tzdata.py
+              python3 "$GITHUB_WORKSPACE/ci/.github/scripts/update-tzdata.py"
           fi
-          rm -rf stage && mkdir -p "stage/csvdt-$v"
-          git archive HEAD | tar -x -C "stage/csvdt-$v"
+          top="tuatara-csvdt-$v"
+          rm -rf stage && mkdir stage
+          git -C "$GITHUB_WORKSPACE" archive --prefix="$top/" HEAD | tar -x -C stage
 
           # A build root has no network, so the dependencies are built in
           # from a vendored tarball, which Fedora allows for a leaf
           # application. --locked vendors exactly what the lock names.
           cargo vendor --locked > /dev/null
-          cp Cargo.lock "stage/csvdt-$v/Cargo.lock"
+          cp Cargo.lock "stage/$top/engine/Cargo.lock"
 
-          tar czf ~/rpmbuild/SOURCES/csvdt-$v.tar.gz -C stage "csvdt-$v"
+          tar czf ~/rpmbuild/SOURCES/csvdt-$v.tar.gz -C stage "$top"
           tar czf ~/rpmbuild/SOURCES/csvdt-$v-vendor.tar.gz vendor/
           ls -l ~/rpmbuild/SOURCES/
 
@@ -306,14 +303,17 @@ jobs:
       # listed a second time here. Anything the spec forgets to require then
       # fails the build below, which is the point of writing them down.
       - name: Source package
+        working-directory: engine
         run: rpmbuild -bs packaging/rpm/csvdt.spec
 
       - name: Install what the spec says it needs
+        working-directory: engine
         run: dnf -y builddep ~/rpmbuild/SRPMS/csvdt-*.src.rpm
 
       # Runs the spec's %check on the way through: cargo test, and the greps
       # that say the rendered man page is a man page.
       - name: Binary packages
+        working-directory: engine
         run: rpmbuild -ba packaging/rpm/csvdt.spec
 
       # Fatal, with the exceptions written down in csvdt.rpmlintrc rather
@@ -327,6 +327,7 @@ jobs:
       # findings it excuses have stopped happening and the file should be
       # emptied rather than left to excuse nothing.
       - name: Lint
+        working-directory: engine
         run: |
           set +e
           rpmlint packaging/rpm/csvdt.spec \
@@ -347,6 +348,7 @@ jobs:
             ~/rpmbuild/SRPMS/*.rpm ~/rpmbuild/RPMS/*/*.rpm
 
       - name: What the packages contain
+        working-directory: engine
         run: |
           for pkg in ~/rpmbuild/RPMS/*/*.rpm; do
             echo "== $(basename "$pkg")"
@@ -359,6 +361,7 @@ jobs:
       # than the build tree, since %files is what decides both and a file
       # built but not packaged looks identical until here.
       - name: Install the packages and use them
+        working-directory: engine
         run: |
           # First, in the package, which is a separate question from
           # whether an install put it on disk, and the one %files decides.
@@ -393,22 +396,9 @@ jobs:
           man -w csvdt
           man csvdt | head -20
 
-          # Autoloaded rather than required, so the front end has to be
-          # reachable without the caller knowing where it was installed.
-          # Deliberately not `emacs -Q`, which is what would make this pass
-          # while proving nothing: -Q implies --no-site-file, so the
-          # site-start snippet that carries the autoloads never loads and
-          # the test would be measuring an Emacs the package never touched.
-          dnf -y --setopt=install_weak_deps=False install emacs-nox
-          emacs --batch --eval '(progn
-            (unless (fboundp (quote csvdt-run-dwim))
-              (error "site-start did not autoload the commands"))
-            (require (quote csvdt))
-            (message "front end resolves csvdt to: %s" (csvdt--program))
-            (message "and gets: %s" (string-trim (csvdt--output-of "--version"))))'
-
       - name: Collect
         id: collect
+        working-directory: engine
         env:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
         run: |
@@ -424,7 +414,6 @@ jobs:
           # links, since a release asset is a file either way.
           main=$(cd rpms && ls csvdt-[0-9]*.rpm | grep -v '\.src\.rpm$')
           cp "rpms/$main" "rpms/csvdt.$(rpm --eval '%{_arch}').rpm"
-          cp rpms/emacs-csvdt-*.noarch.rpm rpms/emacs-csvdt.noarch.rpm
 
           # What this generation was built from. The dist tag is in the file
           # names, but the commit and the compiler are not, and neither is
@@ -448,7 +437,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rpms
-          path: rpms/
+          path: engine/rpms/
           retention-days: 7
 
   # One generation, replaced in place: whatever this run built becomes the
@@ -460,7 +449,7 @@ jobs:
     name: Replace the kept generation
     needs: build
     if: >-
-      github.repository == 'YardQuit/csvdt' &&
+      github.repository == 'Tuatara-Editor/tuatara-csvdt' &&
       inputs.publish
     runs-on: ubuntu-latest
     # The build job next door has one for the same reason: this is a dozen API
@@ -551,7 +540,7 @@ jobs:
           sudo dnf install https://github.com/${repo}/releases/download/${tag}/csvdt.x86_64.rpm
           \`\`\`
 
-          The versioned names are the same packages, and say what they are. Either way that installs \`/usr/bin/csvdt\` and its man page; \`emacs-csvdt.noarch.rpm\` is the Emacs front end and is optional. Verify a download against \`SHA256SUMS\` first:
+          The versioned names are the same packages, and say what they are. Either way that installs \`/usr/bin/csvdt\` and its man page. Verify a download against \`SHA256SUMS\` first:
 
           \`\`\`
           sha256sum -c SHA256SUMS --ignore-missing
@@ -744,7 +733,7 @@ jobs:
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" \
               --title "csvdt $tag" \
-              --notes "See CHANGELOG.md for what changed in $tag." || true
+              --notes "See engine/CHANGELOG.md for what changed in $tag." || true
           fi
 
           # Only the names the entry lacks: a rerun finishing an interrupted

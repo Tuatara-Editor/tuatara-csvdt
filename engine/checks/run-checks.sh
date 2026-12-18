@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Runs the differential checks against a real csvdt.
 #
-# These are not the test suite. `cargo test` and emacs/run-tests.sh pin
-# behaviour that is decided; these ask a second implementation whether the
-# behaviour is right, over generated input, and are meant to be run before a
-# release rather than on every commit.
+# These are not the test suite. `cargo test` pins behaviour that is decided;
+# these ask a second implementation whether the behaviour is right, over
+# generated input, and are meant to be run before a release rather than on
+# every commit.
 #
 #   ./run-checks.sh                 # everything, against ../target/release/csvdt
 #   ./run-checks.sh columns         # one check, by name
@@ -19,7 +19,6 @@ cd "$(dirname "$0")"
 root=$(cd .. && pwd)
 
 seed=${SEED:-0}
-emacs=${EMACS:-emacs}
 
 if [ -z "${CSVDT:-}" ]; then
     CSVDT="$root/target/release/csvdt"
@@ -71,22 +70,9 @@ run_check() {
     local name=$1 kind=$2
     if [ -n "$wanted" ] && [ "$wanted" != "$name" ]; then return 0; fi
     ran=$((ran + 1))
-    local output status messages=
+    local output status
     case $kind in
         python) output=$(python3 "$name.py" "$seed" 2>&1); status=$? ;;
-        emacs)
-            # The check writes its own lines to stdout with princ, and the
-            # front end's messages (csvdt's summaries and refusals, some of
-            # them several lines long) reach stderr under --batch. Kept
-            # apart, so a passing check shows only its own lines and a
-            # failing one shows both.
-            messages=$(mktemp)
-            output=$(CSVDT_ROOT="$root" "$emacs" -Q --batch \
-                --eval "(progn (add-to-list 'load-path \"$root/emacs\")
-                               (setq csvdt-executable \"$CSVDT\"))" \
-                -l "$name.el" 2>"$messages")
-            status=$?
-            ;;
     esac
     if [ $status -eq 0 ]; then
         # A check's summary lines start at the margin; anything it indented is
@@ -96,9 +82,7 @@ run_check() {
         failed=$((failed + 1))
         printf '  FAIL %s\n' "$name"
         printf '%s\n' "$output" | sed 's/^/       /'
-        [ -n "$messages" ] && sed 's/^/       /' "$messages"
     fi
-    [ -n "$messages" ] && rm -f "$messages"
     return 0
 }
 
@@ -121,27 +105,6 @@ run_check timing        python
 run_check option_matrix python
 run_check lines         python
 run_check readme_examples python
-
-if command -v "$emacs" >/dev/null; then
-    section "the front end against the binary it wraps"
-    run_check emacs_whole_buffer emacs
-    run_check emacs_selection    emacs
-    run_check emacs_compat       emacs
-else
-    # Named one of them and there is no Emacs to run it: say that, rather than
-    # letting it fall through to the "no such check" below, which names the
-    # one thing that is not the matter with it.
-    case " emacs_whole_buffer emacs_selection emacs_compat " in
-        *" $wanted "*)
-            printf "\n'%s' needs Emacs, and '%s' is not on the path. Set EMACS.\n" \
-                   "$wanted" "$emacs"
-            exit 2
-            ;;
-    esac
-    if [ -z "$wanted" ]; then
-        printf '\n== no Emacs found, skipping the front-end checks (set EMACS)\n'
-    fi
-fi
 
 echo
 if [ "$ran" -eq 0 ]; then

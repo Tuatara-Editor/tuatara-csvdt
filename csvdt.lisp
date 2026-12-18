@@ -3,9 +3,9 @@
 ;;;; Needs: Tuatara 0.90.66
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "csvdt") in
-;;;; the init file. It drives csvdt (github.com/YardQuit/csvdt), a
-;;;; program of its own that converts the timestamps and durations of CSV
-;;;; records.
+;;;; the init file. It drives csvdt, a program of its own that converts the
+;;;; timestamps and durations of CSV records, kept in this repository under
+;;;; engine/ (github.com/Tuatara-Editor/tuatara-csvdt).
 ;;;;
 ;;;; Almost nothing about csvdt's options is written down here. The help is
 ;;;; csvdt's own --help, and the options offered for completion come from
@@ -707,7 +707,7 @@ reads --lines.")
     (when (and found (loop for have in found for need in *csvdt-version-needed*
                            when (/= have need) return (< have need)))
       (refuse "csvdt is too old: ~a is ~a, and this package needs csvdt ~{~d~^.~} or later, which takes a selection: ~
-              get a newer csvdt from github.com/YardQuit/csvdt"
+              get a newer csvdt from github.com/Tuatara-Editor/tuatara-csvdt"
              *csvdt-program* line *csvdt-version-needed*))))
 
 (defun csvdt-start-run (buffer rope input ranges arguments snapped)
@@ -874,7 +874,7 @@ always that of the csvdt that runs."
 \\[check-health] says it: the program *CSVDT-PROGRAM* names."
   (let ((program (ignore-errors (csvdt-program))))
     (program-health-words "CSV timestamps and durations converted" (and program (abbreviated-path program))
-                          "get csvdt 1.2.0 or later from github.com/YardQuit/csvdt")))
+                          "get csvdt 1.2.0 or later from github.com/Tuatara-Editor/tuatara-csvdt")))
 
 (defun install-csvdt ()
   "Bind the csvdt commands in CSV and tab-separated values (TSV) buffers under

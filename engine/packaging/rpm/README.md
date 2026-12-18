@@ -3,12 +3,8 @@
 `csvdt.spec` builds an RPM for Fedora, RHEL and CentOS Stream, following
 Fedora's packaging guidelines for an application written in Rust.
 
-Two packages come out of it:
-
-| package | contents |
-| --- | --- |
-| `csvdt` | the binary, `csvdt.1`, the licence and the docs |
-| `emacs-csvdt` | the Emacs front end, with autoloads |
+One package comes out of it, `csvdt`: the binary, `csvdt.1`, the licence and
+the docs.
 
 ## CI builds it
 
@@ -19,7 +15,7 @@ package is built out of.
 
 Only a release is ever packaged. Every run but the pull request check resolves
 the highest version tag and builds that, whatever ref the run was triggered
-from; a push to `master` produces no package at all. The pull request check is
+from; a push to `main` produces no package at all. The pull request check is
 the one exception, and it builds the change proposed rather than a release,
 because asking whether that change still produces a package is the whole point
 of running it there. It publishes nothing.
@@ -30,7 +26,7 @@ build instead of being met by whatever the image happened to carry. Then
 `rpmbuild -ba`, which runs the spec's own `%check`; then `rpmlint` on the spec,
 the source package and every binary; then it installs the packages and uses
 them: `csvdt` on `PATH`, a conversion, `man -w csvdt` resolved through man's
-own search path, and Emacs reaching the front end through the autoloads.
+own search path.
 `%files` decides all of that, and a file built but not packaged looks
 identical until something installs it.
 
@@ -133,23 +129,8 @@ Every real file name carries the version and the dist tag, and both move, so
 each installable package is published under a name that does not:
 
 ```bash
-sudo dnf install https://github.com/YardQuit/csvdt/releases/download/rpm-release/csvdt.x86_64.rpm
+sudo dnf install https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/rpm-release/csvdt.x86_64.rpm
 ```
-
-`emacs-csvdt.noarch.rpm` is the front end, and optional. It requires
-`csvdt = %{version}-%{release}`, so a URL install has to name both packages in
-one command: on its own there is no repository for `dnf` to resolve that
-dependency from, and it fails rather than pulling the binary in:
-
-```bash
-sudo dnf install \
-  https://github.com/YardQuit/csvdt/releases/download/rpm-release/csvdt.x86_64.rpm \
-  https://github.com/YardQuit/csvdt/releases/download/rpm-release/emacs-csvdt.noarch.rpm
-```
-
-For the same reason the two URLs must name the same release: the dependency is
-on an exact version-release, so mixing `rpm-release` with a version's own
-release page fails as soon as the rolling copy has been rebuilt.
 
 The version-free names are copies of the versioned packages, not different
 builds: `SHA256SUMS` covers both, and rpm still reports the real version once
@@ -181,8 +162,7 @@ rpmbuild -ba packaging/rpm/csvdt.spec
 ```
 
 `cargo-rpm-macros` (Fedora's `rust-packaging`) provides `%cargo_prep`,
-`%cargo_build`, `%cargo_install` and `%cargo_test`. `emacs-filesystem`
-provides the site-lisp macros the front-end subpackage installs into.
+`%cargo_build`, `%cargo_install` and `%cargo_test`.
 
 For getting this into Fedora proper, `rust2rpm` is the maintained route and
 generates a spec of this shape from `Cargo.toml`. This one is hand-written and
@@ -228,16 +208,6 @@ date, which rpmlint calls an error.
 
 Building it in Fedora found what no amount of parsing would have:
 
-- `emacs-filesystem` owns the site-lisp directories but ships **no rpm macros
-  naming them**, so `%{_emacs_sitelispdir}` and `%{_emacs_sitestartdir}` were
-  undefined and `%files` failed with `File must begin with "/"` over the
-  unexpanded text. On Fedora 44 that package is five directories and nothing
-  else. See the `%global` block at the top of the spec.
-- The `Requires: emacs-filesystem >= %{_emacs_version}` pin was wrong anyway:
-  that pin is for byte-compiled `.elc`, tied to the Emacs that compiled it.
-  This ships `csvdt.el` as source.
-- `emacs -Q` would have made the front-end check pass while proving nothing,
-  since `-Q` implies `--no-site-file` and the autoloads live in site-start.
 - The filters excusing rpmlint's false positives, written as a TOML `Filters`
   list, were accepted and reported as loaded and did **nothing**. Hence the
   unfiltered run that is required to fail.
@@ -246,14 +216,12 @@ It builds green on Fedora 44, and the run says so in its own words:
 
 ```
 Wrote: .../csvdt-1.4.1-1.fc44.src.rpm
-Wrote: .../emacs-csvdt-1.4.1-1.fc44.noarch.rpm
 Wrote: .../csvdt-1.4.1-1.fc44.x86_64.rpm
 test result: ok. 251 passed; 0 failed; 1 ignored          # the spec's %check
 /usr/share/man/man1/csvdt.1.gz                            # man -w csvdt
 CSVDT(1)              General Commands Manual              CSVDT(1)
-Loading /usr/share/emacs/site-lisp/site-start.d/csvdt-init.el (source)...
-front end resolves csvdt to: /usr/sbin/csvdt
-and gets: csvdt 1.4.1+2026.08.<commit> (IANA tzdata 2026f)
+csvdt resolves to: /usr/sbin/csvdt
+and reports: csvdt 1.4.1+2026.08.<commit> (IANA tzdata 2026f)
 ```
 
 `/usr/sbin/csvdt` is `%{_bindir}/csvdt`: Fedora merged `sbin` into `bin`, and
@@ -270,8 +238,8 @@ What each run checks is listed under "CI builds it" above. What it does
 **not** check:
 
 - **RHEL and CentOS Stream.** The spec targets them and CI builds only
-  Fedora. Their `emacs-filesystem`, and the version of `cargo-rpm-macros`
-  they carry, differ.
+  Fedora. The version of `cargo-rpm-macros` they carry
+  differs.
 - **Anything but x86_64.** `ExclusiveArch: %{rust_arches}` claims far more.
 - **`mock`.** CI builds in a container with the BuildRequires installed into
   it, which is close to a clean build root but is not one; a package that

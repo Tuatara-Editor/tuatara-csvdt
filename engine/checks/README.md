@@ -2,7 +2,7 @@
 
 Differential checks, run against a real csvdt.
 
-These are **not** the test suite. `cargo test` and `emacs/run-tests.sh` pin
+These are **not** the test suite. `cargo test` pins
 behaviour that has been decided, case by case, and they are what a commit has
 to pass. These ask a different question (*is the decided behaviour right?*)
 by putting csvdt beside a second implementation, or beside its own
@@ -20,8 +20,7 @@ CSVDT=/path/to/csvdt ./run-checks.sh
 
 Every check is seeded, so a failure repeats: run it again with the same
 `SEED` and the same case comes back. Exits non-zero if anything is found.
-Needs `python3`; the Emacs checks are skipped with a note if no `emacs` is on
-the path. The whole set takes a minute and a half, most of it in the three
+Needs `python3`. The whole set takes a minute and a half, most of it in the three
 that build large fixtures on disk: `memory.py`, `timing.py` and
 `canonical.py`.
 
@@ -59,7 +58,7 @@ model independently, which is what makes the comparison worth anything.
 | check | question |
 | --- | --- |
 | `columns.py` | Do `--remove`, `-a` and `-i` do what the help says, over every subset and ordering of a small file's columns: including where `-i` puts a value when it is not told? |
-| `list_options.py` | Does `--list-options` describe how the binary actually parses? This is the contract the Emacs front end reads to tell a value from a filename, so a wrong `separator` makes it mistake one for the other. |
+| `list_options.py` | Does `--list-options` describe how the binary actually parses? This is the contract the front ends read to tell a value from a filename, so a wrong `separator` makes it mistake one for the other. |
 | `canonical.py` | Is the output really canonical: a fixed point, unchanged by a second run? And do fields straddling the writer's buffer boundaries survive, including a megabyte of quote bytes where every one doubles? |
 | `readme_examples.py` | Does the README (and the help's own EXAMPLES section) print what it says csvdt prints? Every `$ ` example that needs nothing but a pipe is run and compared; every message quoted without a command is reproduced from a fixture kept beside the claim. Both READMEs, both directions: the line must still be in the file, and the binary must still produce it. The help's EXAMPLES are run against fixtures kept here, since a manual page's examples are the part a reader copies and stale copied output is worse than none. |
 | `peek.py` | Does `--peek` number the columns a run actually sees? A run with no action and `-f` writes the records back as csvdt read them, which is the field list to beat; `--peek` shows the same records padded into a table. The numbering must cover the widest row shown, the rows shown must be the rows a run works on under `-H` and `-p`, and where the generated fields hold nothing that can be confused with padding the text is compared too. Ragged input, every reading dialect, wide and combining characters, tabs and newlines inside fields. Then the other half, over every option `--list-options` declares rather than a list written out here: the six that decide what a record is are welcome and must exit 0, and every other one is refused with exit 2, never a panic. Driven from the binary's own account of itself, so an option added later is refused by default and has to be argued into the welcome set: the hand-written list this replaced covered thirteen invocations of twelve options and never tried `--round-seconds`, the thirteenth in `--peek`'s conflict list, so a build that lost that conflict still read ALL CLEAR. |
@@ -69,15 +68,6 @@ model independently, which is what makes the comparison worth anything.
 | `timing.py` | Does the time grow the way KNOWN LIMITS says? The shape, not the seconds: how long a machine takes is the machine's business, but doubling the input must cost about twice as long, and that is the same answer everywhere. One enormous field (plain, and made of nothing but quote characters, which is the writer's worst case) is timed at three sizes, and each doubling must cost no more than 3x on average from the smallest to the largest, wide enough for a loaded machine and still failing loudly on the 4x a quadratic writer would show. Each size is timed three times and the quickest taken, and nine times if that is under a tenth of a second; a doubling that costs less than twice is never a finding. Held over the whole curve rather than one doubling at a time, because one quick run caught by the scheduler can make a single doubling read 3.8x. A file of ordinary rows is timed and reported rather than held to a band, since that is the case where memory stays flat and time is all that grows. Output that takes an hour to produce is still correct output, so no other check here would notice. |
 | `lines.py` | Is `--lines` the full run cut to the records the lines touch, as the help defines it? Over generated input with quoted newlines (LF and CRLF), comment lines, blank lines, lines inside a quoted field that look like either, CRLF endings, ragged rows and every reading dialect, under each filling mode, for random sets of lines. Where each record lies is not taken from `--lines`: its first line is the one the full run's fill log reports, every data row being made a different width from the first record so that every one is logged, and how many lines it runs over is known from the generator, which wrote its newlines. The two routes are held to each other for every record the log lists. The selected run's output, its fill log and its note on stderr are each compared with what those records give. |
 | `option_matrix.py` | Options in combination: nothing panics, a run that succeeds writes CSV that parses, a filling mode fills to a rectangle, and the exit status is one of the four documented. A sample rather than a sweep (1500 runs per seed, drawn from some 78,000 argument sets over seven inputs) so a different `SEED` is a different draw, not a repeat. |
-
-**The front end against the binary it wraps.** csvdt.el assembles, encodes and
-decodes text on the way through, and decides which records a selection covers.
-
-| check | question |
-| --- | --- |
-| `emacs_whole_buffer.el` | Does a run from Emacs give what the shell gives, byte for byte, for the same input and arguments? |
-| `emacs_selection.el` | Does a selection send exactly the records it touches, each once? The buffer is built from records whose byte spans are known here by construction, so the reference does not share the code under test. |
-| `emacs_compat.el` | Does the package keep to the Emacs its header asks for? Every function it uses, against the version Emacs's own NEWS files date it to. |
 
 ## Whether they work
 
@@ -89,9 +79,8 @@ first column (`columns.py` alone), durations losing their fraction
 3339 output an hour late, an argument refusal exiting 3, a writer that quotes
 nothing (three checks see it, as a writer defect should be), a selection that
 does not reach out to whole records or sends two banked stretches' record
-twice (`emacs_selection.el`), `--lines` taking only a record's first line,
-or saying nothing when it widened a selection (`lines.py`), and the package calling `string-search` or a
-29-only `pos-bol` (`emacs_compat.el`).
+twice, `--lines` taking only a record's first line,
+or saying nothing when it widened a selection (`lines.py`).
 
 `local_selftest.py` keeps the part of this that needs no second
 implementation: a csvdt that crashes, or answers with nothing, fails the
@@ -101,16 +90,6 @@ checks that would otherwise have had nothing to compare.
 the `csvdt: ` prefix, a `--version` string no build printed, an `Error: `
 prefix the message lacks. It fails on each of them edited back in, and on a
 message changed in `src/` and left alone in the README.
-
-`emacs_compat.el` is the loosest of them and says so in its own comments. The
-version comes from the earliest NEWS mention of a name, which is wrong in both
-directions: `always` arrived in 28.1 and is dated 25.1, because the word
-appears in older prose, and `count-lines` is dated 28.1 because that release
-added an argument to a function older than any of this. The second kind is
-listed in the file with its reason and the number of arguments that reason
-covers: the excuse for `count-lines` holds while the package passes two and
-lapses when it passes the third. A real answer would be byte-compiling under
-the oldest supported Emacs; this is the cheap version.
 
 Worth saying what they do not cover, since a green run is easy to over-read.
 They check behaviour against generated input and stated intent. They say nothing

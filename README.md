@@ -3,8 +3,9 @@
 Read the manual:
 [tuatara-editor.github.io/tuatara-csvdt](https://tuatara-editor.github.io/tuatara-csvdt/).
 
-[csvdt](https://github.com/YardQuit/csvdt) run over a CSV buffer, a
-selection or banked lines, the result in a buffer of its own, `*csvdt output*`.
+[csvdt](https://github.com/Tuatara-Editor/tuatara-csvdt) run over a CSV
+buffer, a selection or banked lines, the result in a buffer of its own,
+`*csvdt output*`. The program lives in this repository, under `engine/`.
 csvdt converts the timestamps and durations of CSV records; this package hands
 it the buffer, in the background, and never changes the buffer it came from. One
 of the Tuatara project's packages, not part of the editor.
@@ -27,7 +28,7 @@ covers, how the arguments are typed and what the settings do.
 On Fedora, its package, checked against its list of sums:
 
 ```sh
-base=https://github.com/YardQuit/csvdt/releases/download/rpm-release
+base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/rpm-release
 curl -LO $base/csvdt.x86_64.rpm
 curl -LO $base/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
@@ -38,7 +39,7 @@ Elsewhere (Ubuntu, Debian, Arch, Omarchy), its one-file program, checked
 against its list of sums and put in `~/.local/bin/`:
 
 ```sh
-base=https://github.com/YardQuit/csvdt/releases/download/release
+base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
 curl -LO $base/csvdt-x86_64-unknown-linux-musl
 curl -LO $base/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
@@ -93,7 +94,7 @@ internet".
 ## Credits
 
 - csvdt, by Michael A Jones
-  ([github.com/YardQuit/csvdt](https://github.com/YardQuit/csvdt)):
+  ([github.com/Tuatara-Editor/tuatara-csvdt](https://github.com/Tuatara-Editor/tuatara-csvdt)):
   the program this package runs, and where the timestamp and duration
   conversion comes from.
 
