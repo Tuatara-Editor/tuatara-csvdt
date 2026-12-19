@@ -22,16 +22,16 @@ with a list of sums, =SHA256SUMS=, to check it against. On Fedora:
 
 #+begin_src sh
 base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
-curl -LO $base/csvdt-1.4.2-1.x86_64.rpm
+curl -LO $base/csvdt-1.4.3-1.x86_64.rpm
 curl -LO $base/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
-sudo dnf install ./csvdt-1.4.2-1.x86_64.rpm
+sudo dnf install ./csvdt-1.4.3-1.x86_64.rpm
 #+end_src
 
-On Ubuntu, the same with =csvdt_1.4.2-1_amd64.deb= and
-=sudo apt install ./csvdt_1.4.2-1_amd64.deb=; on Arch, with
-=csvdt-1.4.2-1-x86_64.pkg.tar.zst= and
-=sudo pacman -U csvdt-1.4.2-1-x86_64.pkg.tar.zst=. On aarch64 the Fedora and
+On Ubuntu, the same with =csvdt_1.4.3-1_amd64.deb= and
+=sudo apt install ./csvdt_1.4.3-1_amd64.deb=; on Arch, with
+=csvdt-1.4.3-1-x86_64.pkg.tar.zst= and
+=sudo pacman -U csvdt-1.4.3-1-x86_64.pkg.tar.zst=. On aarch64 the Fedora and
 Ubuntu files end in =aarch64.rpm= and =arm64.deb=. Elsewhere, the one-file
 program =csvdt-x86_64-unknown-linux-musl= from the same place, checked the
 same way, goes on the PATH as =csvdt=.

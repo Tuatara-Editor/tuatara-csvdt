@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.3
+
+- The help for `-t/--twelve-hour` says in its first sentence, which short
+  help (`-h`) shows as well, that the date is read year first unless
+  `--date-order` names mdy or dmy.
+- `-t/--twelve-hour` names what it takes as
+  `<column,offset or zone[,offset or zone]>`, in its help and when the
+  offset or zone is missing, with an example of each kind.
+- `-l/--local` given an offset, such as `-l0,+02:00`, says that it takes a
+  zone and that an offset goes to `-o/--offset` (`-o0,+02:00`), rather than
+  that no zone of that name is in the database.
+
 ## 1.4.2
 
 - The Emacs front end now lives in its own repository,

@@ -2868,6 +2868,21 @@ fn every_summary_is_the_opening_of_the_help_it_summarises() {
 }
 
 #[test]
+fn the_twelve_hour_summary_names_the_date_order() {
+    // -t reads 01/02/2026 one way or the other only as --date-order says,
+    // and someone reading -h alone needs to learn that year first is the
+    // default and where the other orders are named.
+    for flag in ["-h", "--help"] {
+        let entries = option_entries(&help_output(flag));
+        let twelve = &entries["twelve-hour"];
+        assert!(
+            twelve.contains("year first unless --date-order names mdy or dmy"),
+            "{flag}: -t/--twelve-hour does not name its date order: {twelve}",
+        );
+    }
+}
+
+#[test]
 fn the_short_help_leaves_out_the_reference_material_and_says_where_it_went() {
     // What makes -h short is not shorter entries alone: it is that the four
     // reference sections and the second paragraph about durations belong to
@@ -7586,6 +7601,31 @@ fn a_gmt_offset_written_as_a_zone_is_not_steered_to_the_reversed_etc_zone() {
         .stdout("to_local\n2024-07-01T10:00:00-02:00\n");
 }
 
+/// An offset after -l's comma is not a zone that is missing from the
+/// database: the message says it is an offset and names -o/--offset, which
+/// takes one, rather than asking for the spelling to be checked.
+#[test]
+fn local_given_an_offset_points_to_offset() {
+    for name in ["+02:00", "-0500", "Z", "+05:30"] {
+        let done = csvdt().args([&format!("-l1,{name}")]).write_stdin("a,b\n").output().unwrap();
+        assert_eq!(done.status.code(), Some(100), "{name}");
+        assert!(done.stdout.is_empty(), "{name}");
+        let message = String::from_utf8(done.stderr).unwrap();
+        assert!(message.contains(&format!("'--local' takes a zone, not a UTC offset, and \"{name}\" is an offset")),
+                "{message}");
+        assert!(message.contains(&format!("as in -o1,{name}")), "{message}");
+        assert!(!message.contains("IANA database"), "{message}");
+        assert!(!message.contains("Check the spelling"), "{message}");
+    }
+    // Z is refused as an offset, but UTC is a zone of the database, and taken.
+    csvdt()
+        .args(["-H", "-p", "-l0,UTC", "-i0,replace"])
+        .write_stdin("t\n2024-07-01T12:00:00Z\n")
+        .assert()
+        .success()
+        .stdout("to_local\n2024-07-01T12:00:00+00:00\n");
+}
+
 /// A leap second read on one clock keeps its :60 when written on another,
 /// and a result the second clock would put past year 9999 is parse_err.
 #[test]
@@ -10148,7 +10188,10 @@ fn twelve_hour_rejects_a_value_missing_the_comma() {
         .assert()
         .failure()
         .code(100)
-        .stderr(predicate::str::contains("<column>,<offset>, <column>,local or <column>,<zone>"));
+        .stderr(predicate::str::contains(
+            "'--twelve-hour' expects <column>,<offset or zone>[,<offset or zone>], \
+             e.g. -t1,+01:00, -t1,Europe/Helsinki or -t1,local",
+        ));
 }
 
 #[test]

@@ -29,16 +29,16 @@ Its package for your system, checked against its list of sums. On Fedora:
 
 ```sh
 base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
-curl -LO $base/csvdt-1.4.2-1.x86_64.rpm
+curl -LO $base/csvdt-1.4.3-1.x86_64.rpm
 curl -LO $base/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
-sudo dnf install ./csvdt-1.4.2-1.x86_64.rpm
+sudo dnf install ./csvdt-1.4.3-1.x86_64.rpm
 ```
 
-On Ubuntu and Debian, the same with `csvdt_1.4.2-1_amd64.deb` and
-`sudo apt install ./csvdt_1.4.2-1_amd64.deb`; on Arch and Omarchy, with
-`csvdt-1.4.2-1-x86_64.pkg.tar.zst` and
-`sudo pacman -U csvdt-1.4.2-1-x86_64.pkg.tar.zst`. On aarch64 the Fedora and
+On Ubuntu and Debian, the same with `csvdt_1.4.3-1_amd64.deb` and
+`sudo apt install ./csvdt_1.4.3-1_amd64.deb`; on Arch and Omarchy, with
+`csvdt-1.4.3-1-x86_64.pkg.tar.zst` and
+`sudo pacman -U csvdt-1.4.3-1-x86_64.pkg.tar.zst`. On aarch64 the Fedora and
 Ubuntu files end in `aarch64.rpm` and `arm64.deb`; csvdt's
 [README](engine/README.md#fedora-ubuntu-and-arch) lists them all.
 

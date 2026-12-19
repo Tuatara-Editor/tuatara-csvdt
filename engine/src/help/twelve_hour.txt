@@ -1,10 +1,10 @@
-Converts a date and 12-hour time in the given column
-[0...] to RFC3339, read as taken on the clock you name after a
-comma: a UTC offset (e.g. -t1,+01:00, -t1,-0500, -t1,Z), a zone
-named as -l/--local names one (-t1,Europe/Helsinki), or the word
-local for the zone a bare -l uses (-t1,local). So
-2026/01/10 1:30 PM with +01:00 is written
-2026-01-10T13:30:00+01:00.
+Converts a date, read year first unless --date-order names mdy
+or dmy, and 12-hour time in the given column [0...] to RFC3339,
+read as taken on the clock you name after a comma: a UTC offset
+(e.g. -t1,+01:00, -t1,-0500, -t1,Z), a zone named as -l/--local
+names one (-t1,Europe/Helsinki), or the word local for the zone
+a bare -l uses (-t1,local). So 2026/01/10 1:30 PM with +01:00 is
+written 2026-01-10T13:30:00+01:00.
 
 The result is written on the clock it was read from, unless a
 second clock follows after another comma, in any of the same

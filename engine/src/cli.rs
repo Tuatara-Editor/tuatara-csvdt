@@ -955,7 +955,7 @@ fn conversion_args() -> Vec<clap::Arg> {
             .required(false),
         clap::Arg::new("action_twelve_hour")
             .action(clap::ArgAction::Set)
-            .value_name("column,clock[,to]")
+            .value_name("column,offset or zone[,offset or zone]")
             .help(help_summary(TWELVE_HOUR))
             .long_help(TWELVE_HOUR)
             .short('t')
@@ -1366,6 +1366,13 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
         let zone = match value.split_once(',') {
             Some((column_word, name)) => {
                 args.selected_column = parse_column("--local", column_word)?;
+                if bundled_zone(name).is_none() && parse_offset(name, &OFFSET_TARGET).is_ok() {
+                    return Err(Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, format!(
+                        "'--local' takes a zone, not a UTC offset, and \"{}\" is an offset. A fixed offset is \
+                         given to -o/--offset, as in -o{column_word},{}; --local names a zone, as in \
+                         -l{column_word},Europe/Helsinki",
+                        shown(name), shown(name)))));
+                }
                 named_zone("--local", name, "")?
             },
             None => {
@@ -1460,7 +1467,8 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
 
     if let Some(value) = matches.get_one::<String>("action_twelve_hour") {
         let (column_word, clock_word) =
-            column_and("--twelve-hour", value, "<offset>, <column>,local or <column>,<zone>", "-t1,+01:00")?;
+            column_and("--twelve-hour", value, "<offset or zone>[,<offset or zone>]",
+                       "-t1,+01:00, -t1,Europe/Helsinki or -t1,local")?;
         args.selected_column = parse_column("--twelve-hour", column_word)?;
         let order = matches.get_one::<String>("date_order")
             .and_then(|word| resolve_value(&DATE_ORDERS, word))
