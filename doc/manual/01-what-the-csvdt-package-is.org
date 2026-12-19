@@ -60,7 +60,9 @@ in the init file:
 
 ** If csvdt is not found
 
-~M-x check-health~ has a line for csvdt. It names the program that
-=*csvdt-program*= finds, or says there is none and where to get csvdt. When it
-is not found, chapter 5 says how to name its path. ~C-c v v~ says which csvdt
-runs; the version is asked once for each program found, not at each run.
+~M-x check-health~ has a section for the package. It names the program that
+=*csvdt-program*= finds, with its version, or says there is none and where to
+get csvdt. csvdt is not updated with the package: when a newer one is out,
+you are told after ~M-x package-update~. When it is not found, chapter 5 says
+how to name its path. ~C-c v v~ says which csvdt runs; the version is asked
+once for each program found, not at each run.

@@ -6,6 +6,9 @@
 
 (in-package #:tuatara.tests)
 
+(defparameter *csvdt-test-root* (make-pathname :name nil :type nil :defaults *load-truename*)
+  "The package's directory, where its source and README are.")
+
 (define-test csvdt
   :description "The csvdt package: command lines split as a shell splits them, options read from csvdt itself,
 the lines of a selection told to csvdt, and csvdt run over a buffer, a selection and banked lines.")
@@ -138,30 +141,41 @@ session that has opened a CSV file keeps them, or skip it without one."
     (is string= "0" (csvdt::csvdt-lines-shown "1"))))
 
 (define-test (csvdt csvdt-version-needed)
-  ;; asked once for a program found, however many runs follow; older than 1.2.0 is refused in words
+  ;; one older than the first that reads --lines is refused in words, once its options have been asked
   (with-test-directory (dir)
-    (let* ((log (namestring (merge-pathnames "asked" dir)))
-           (program (namestring (merge-pathnames "csvdt" dir))))
-      (flet ((fake (version)
+    (unless (eq :ready (tuatara.io:sandbox-status)) (skip "no sandbox here"))
+    (let ((program (namestring (merge-pathnames "csvdt" dir)))
+          (was-program csvdt::*csvdt-program*) (was-cache csvdt::*csvdt-options-cache*))
+      (flet ((said (version)
                (with-open-file (o program :direction :output :if-exists :supersede)
-                 (format o "#!/bin/sh~%case \"$1\" in~%--version) echo x >> ~a; echo '~a';;~%~
-                            *) printf '# csvdt-option-list 1\\n-H\\t--has-header\\t\\t\\n';;~%esac~%" log version))
-               (sb-posix:chmod program #o755)))
-        (let ((csvdt::*csvdt-program* program))
-          (dolist (version '("csvdt 1.1.9+2026.10.abc (IANA tzdata 2026f)" "csvdt 0.9.0"))
-            (setf csvdt::*csvdt-options-cache* nil)
-            (fake version)
-            (true (search "needs csvdt 1.2.0 or later"
-                          (handler-case (progn (csvdt::csvdt-check-version) "")
-                            (error (e) (princ-to-string e))))))
-          (dolist (version '("csvdt 1.2.0+2026.11.e29952d (IANA tzdata 2026f)" "csvdt 1.10.0" "csvdt 2.0.1"))
-            (setf csvdt::*csvdt-options-cache* nil)
-            (fake version)
-            (finish (csvdt::csvdt-check-version)))
-          (setf csvdt::*csvdt-options-cache* nil)
-          (delete-file log)
-          (dotimes (i 3) (csvdt::csvdt-check-version))
-          (is = 1 (length (uiop:read-file-lines log))))))))
+                 (format o "#!/bin/sh~%case \"$1\" in~%--version) echo '~a';;~%~
+                            *) printf '# csvdt-option-list 1\\n-H\\t--has-header\\t\\t\\n';;~%esac~%" version))
+               (sb-posix:chmod program #o755)
+               (setf csvdt::*csvdt-options-cache* nil)
+               (tuatara.runtime:wait-until
+                (let ((job (csvdt::csvdt-ask-options-soon)))
+                  (lambda () (not (eq :running (tuatara.runtime:job-status job)))))
+                30)
+               (handler-case (progn (csvdt::csvdt-program) "")
+                 (error (e) (princ-to-string e)))))
+        (unwind-protect
+             (progn
+               (setf csvdt::*csvdt-program* program)
+               (dolist (version '("csvdt 1.1.9+2026.10.abc (IANA tzdata 2026f)" "csvdt 0.9.0"))
+                 (true (search "needs csvdt 1.2.0 or later" (said version))))
+               (dolist (version '("csvdt 1.2.0+2026.11.e29952d (IANA tzdata 2026f)" "csvdt 1.10.0" "csvdt 2.0.1"))
+                 (is string= "" (said version))))
+          (setf csvdt::*csvdt-program* was-program csvdt::*csvdt-options-cache* was-cache))))))
+
+(define-test (csvdt csvdt-named-is-out)
+  ;; the newest csvdt the package names is no newer than the one kept beside it, so that it can be had
+  (flet ((version-in (file pattern)
+           (cl-ppcre:register-groups-bind (version)
+               (pattern (alexandria:read-file-into-string (merge-pathnames file *csvdt-test-root*)))
+             (tuatara.text:software-version-numbers version))))
+    (true (tuatara.text:software-version-at-least-p
+           (version-in "engine/Cargo.toml" "(?m)^version = \"([0-9.]+)\"")
+           (version-in "csvdt.lisp" ":newest \"([0-9.]+)\"")))))
 
 (define-test (csvdt csvdt-option-names)
   (with-csvdt ()
@@ -598,14 +612,6 @@ pads every record to the wide one, so what csvdt writes grows as WIDTH squared."
       (false (tuatara:banked-p out))
       (finish (tuatara:check-writable out)))))
 
-(define-test (csvdt health-from-the-setting)
-  ;; check-health says the program the setting names, wherever it is, or that there is none
-  (let ((csvdt::*csvdt-program* "/bin/sh"))
-    (true (search "by /bin/sh" (csvdt::csvdt-health-words))))
-  (let ((csvdt::*csvdt-program* "/no/such/csvdt"))
-    (true (search "by none: get csvdt" (csvdt::csvdt-health-words))))
-  (true (member 'csvdt::csvdt-health-words tuatara:*health-decoder-functions*)))
-
 (define-test (csvdt csvdt-lines-counted-by-the-job)
   ;; taking a run in says the lines the job counted, and counts none itself on the editor's thread
   (let ((said nil)
@@ -738,7 +744,7 @@ line total."
       (sb-posix:chmod program #o755)
       (let ((csvdt::*csvdt-program* program))
         (is equal "--has-header" (getf (first (csvdt::csvdt-option-records)) :long))
-        (is string= "csvdt 9.9.9" (csvdt::csvdt-cached-version))))))
+        (is string= "csvdt 9.9.9" (csvdt::csvdt-version-string))))))
 
 (define-test (csvdt csvdt-run-shut-in)
   ;; csvdt runs shut in, shown the program alone, given the lines on its standard input; what it prints is
@@ -789,7 +795,7 @@ line total."
   (let* ((program (tuatara:find-program "sh"))
          (csvdt::*csvdt-program* program)
          (csvdt::*csvdt-options-cache*
-           (list* program (tuatara:path-stamp program) "csvdt 1.2.0"
+           (list* program (tuatara:path-stamp program)
                   (csvdt::csvdt-parse-option-list
                    (format nil "# csvdt-option-list 1~%-H	--has-header	none	none~%-u	--utc-offset	required	either~%~
                                 -p	--pretty	none	none~%	--lines	required	either~%"))))
@@ -801,9 +807,6 @@ line total."
            (is equal '() (csvdt::csvdt-file-arguments '("-H" "-u" "7" "--lines" "2" "-p" "x" "y") (namestring dir)))
         (sb-int:unencapsulate 'csvdt::csvdt-option-records 'count-asked))
       (is = 1 asked))))
-
-(defparameter *csvdt-test-root* (make-pathname :name nil :type nil :defaults *load-truename*)
-  "The package's directory, where its source and README are.")
 
 (define-test (csvdt csvdt-readme-names-the-needed-tuatara)
   :description "The README names the Tuatara version that the Needs line of the source header names."

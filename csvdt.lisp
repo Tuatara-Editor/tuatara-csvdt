@@ -1,6 +1,6 @@
 ;;;; csvdt.lisp --- csvdt run over a buffer, a selection or banked lines, its result in a buffer of its own.
 ;;;; Copyright (C) 2025-2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.66
+;;;; Needs: Tuatara 0.90.70
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "csvdt") in
 ;;;; the init file. It drives csvdt, a program of its own that converts the
@@ -36,6 +36,11 @@
   relative path is refused, for it would run whatever file of that name
   stands in the directory of the CSV file."
   :values string)
+
+(declare-package-needs
+ ;; 1.2.0 is the first that reads --lines
+ '("csvdt" "converts timestamps and durations in CSV" :required t :setting *csvdt-program*
+   :oldest "1.2.0" :newest "1.4.3" :install "get it from github.com/Tuatara-Editor/tuatara-csvdt"))
 
 (define-package-setting *csvdt-default-arguments* "-H -p"
   "The arguments a csvdt command line starts with, selected.
@@ -82,10 +87,10 @@ prints it on the first line; another means the fields may not mean what is
 assumed here, and the list is read from --help instead.")
 
 (defvar *csvdt-options-cache* nil
-  "The options of the csvdt last asked, as (PROGRAM STAMP VERSION . RECORDS):
+  "The options of the csvdt last asked, as (PROGRAM STAMP . RECORDS):
 PROGRAM its path, STAMP what the system says of it. A rebuilt csvdt has
 another stamp and is asked again; one unchanged is not run again to find
-that out. VERSION is its --version line, asked at the same time.")
+that out.")
 
 (defvar *csvdt-history* '()
   "The csvdt command lines run, the latest first, gone back through with
@@ -103,10 +108,9 @@ a line end, a form feed or a vertical tab."
 
 (defun csvdt-program ()
   "The full path of the csvdt program (*CSVDT-PROGRAM*), ~ there your home
-directory; an error naming what is the matter when there is none, or when it
-is a relative path (USER-PROGRAM-PATH)."
-  (or (user-program-path *csvdt-program* :setting '*csvdt-program*)
-      (refuse "Cannot find ~a on the PATH: set *csvdt-program* to its full path" *csvdt-program*)))
+directory; an error naming what is the matter when there is none, when it is
+a relative path, or when it is too old (PACKAGE-PROGRAM)."
+  (package-program '*csvdt-program*))
 
 (defun csvdt-output-of (arguments &key (interruptible t))
   "What csvdt writes when run with ARGUMENTS and no input; NIL when it fails,
@@ -164,14 +168,14 @@ not known, and CSVDT-FILE-ARGUMENTS guesses at no filenames without it."
 else from its --help; kept while the program is the same file, unchanged
 \(*CSVDT-OPTIONS-CACHE*). INTERRUPTIBLE as CSVDT-OUTPUT-OF takes it."
   (if (csvdt-options-kept-p)
-      (nthcdr 3 *csvdt-options-cache*)
+      (nthcdr 2 *csvdt-options-cache*)
       (let* ((program (csvdt-program))
              (stamp (path-stamp program))
              (records (or (csvdt-parse-option-list
                             (csvdt-output-of '("--list-options") :interruptible interruptible))
                            (csvdt-parse-help (csvdt-help-text :interruptible interruptible)))))
         (setf *csvdt-options-cache*
-              (list* program stamp (csvdt-version-string :interruptible interruptible) records))
+              (list* program stamp records))
         records)))
 
 (define-record (csvdt-options-job (:include job) (:constructor make-csvdt-options-job (buffer)) (:copier nil))
@@ -211,11 +215,6 @@ already. A csvdt that cannot be asked is said by the command that needs it."
                         (handler-case (csvdt-option-records :interruptible nil)
                           (error () nil)))
                       :name "tuatara csvdt options")))
-
-(defun csvdt-cached-version ()
-  "csvdt's version line, asked with its options rather than at each command."
-  (csvdt-option-records)
-  (third *csvdt-options-cache*))
 
 (defun csvdt-options ()
   "The options to offer for completion, short and long; an option whose value
@@ -693,28 +692,10 @@ that wrote too much (CSVDT-OUTPUT-LIMIT) says so and shows nothing."
                                   (if (zerop (length said)) "(no message)" (csvdt-strip-name said)))))))))
     ((:stopped :failed) (message "~a" (job-ending-words job)))))
 
-(defparameter *csvdt-version-needed* '(1 2 0)
-  "The oldest csvdt this package runs, (MAJOR MINOR PATCH): the first that
-reads --lines.")
-
-(defun csvdt-check-version ()
-  "An error saying so when the csvdt that runs is older than
-*CSVDT-VERSION-NEEDED*. Its version is asked once for each program found
-\(CSVDT-CACHED-VERSION); a version that cannot be read is let pass."
-  (let* ((line (csvdt-cached-version))
-         (found (multiple-value-bind (match groups) (cl-ppcre:scan-to-strings "(\\d+)\\.(\\d+)\\.(\\d+)" line)
-                  (and match (map 'list #'parse-integer groups)))))
-    (when (and found (loop for have in found for need in *csvdt-version-needed*
-                           when (/= have need) return (< have need)))
-      (refuse "csvdt is too old: ~a is ~a, and this package needs csvdt ~{~d~^.~} or later, which takes a selection: ~
-              get a newer csvdt from github.com/Tuatara-Editor/tuatara-csvdt"
-             *csvdt-program* line *csvdt-version-needed*))))
-
 (defun csvdt-start-run (buffer rope input ranges arguments snapped)
   "Start csvdt over ROPE, BUFFER's text, of which INPUT, (START . END), is the
 part it is given, as CSVDT-RUN says, csvdt's options being kept already."
   (let ((files (csvdt-file-arguments arguments (buffer-directory buffer))))
-    (csvdt-check-version)
     (when files
       (refuse "csvdt would read ~{~a~^, ~} and leave the selection out; ~
               these commands give it the lines on its standard input"
@@ -875,25 +856,16 @@ always that of the csvdt that runs."
 
 ;;; Keys
 
-(defun csvdt-health-words ()
-  "What converts the timestamps and durations of CSV records here, as
-\\[check-health] says it: the program *CSVDT-PROGRAM* names."
-  (let ((program (ignore-errors (csvdt-program))))
-    (program-health-words "CSV timestamps and durations converted" (and program (abbreviated-path program))
-                          "get csvdt 1.2.0 or later from github.com/Tuatara-Editor/tuatara-csvdt")))
-
 (defun install-csvdt ()
   "Bind the csvdt commands in CSV and tab-separated values (TSV) buffers under
 \\`C-c v': r \\[csvdt-run-dwim], b the buffer, SPC the selection, k the banked
-lines, ? \\[csvdt-describe-run], h the help, v the version; have csvdt's options
-asked as such a buffer opens (CSVDT-ASK-OPTIONS-SOON), and \\[check-health] say
-which csvdt program runs (CSVDT-HEALTH-WORDS)."
+lines, ? \\[csvdt-describe-run], h the help, v the version; and have csvdt's
+options asked as such a buffer opens (CSVDT-ASK-OPTIONS-SOON)."
   (define-keys (mode-keymap 'csv-mode)
                '(("C-c v r" csvdt-run-dwim) ("C-c v b" csvdt-run-buffer) ("C-c v SPC" csvdt-run-region)
                  ("C-c v k" csvdt-run-banked) ("C-c v ?" csvdt-describe-run) ("C-c v h" csvdt-help)
                  ("C-c v v" csvdt-version)))
   (label-keys (mode-keymap 'csv-mode) '(("C-c v" "csvdt")))
-  (pushnew 'csvdt-health-words *health-decoder-functions*)
   (add-mode-hook 'csv-mode 'csvdt-ask-options-soon))
 
 (install-csvdt)
