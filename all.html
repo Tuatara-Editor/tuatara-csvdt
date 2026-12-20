@@ -13,7 +13,7 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>csvdt Manual</strong>
-<small>for Tuatara 0.90.70 and later</small>
+<small>for Tuatara 0.90.72 and later</small>
 <p class="tools"><a href="index.html">By chapter</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
@@ -22,7 +22,7 @@
 <main>
 <article>
 <h1>csvdt Manual</h1>
-<p class="lead">for Tuatara 0.90.70 and later, every chapter on one page</p>
+<p class="lead">for Tuatara 0.90.72 and later, every chapter on one page</p>
 <p>This manual is written with modal editing on, first and foremost. Where a command also has a key that works with modal editing off, it is given as well, as the non-modal key.</p>
 <section class="chapter" id="01-what-the-csvdt-package-is">
 <h1 id="01-what-the-csvdt-package-is--what-the-csvdt-package-is">What the csvdt package is</h1>
@@ -30,14 +30,23 @@
 <p>csvdt converts the timestamps and durations in the records of a CSV file. The
 package hands it the buffer, in the background, and shows what csvdt writes in
 a buffer of its own, <code>*csvdt output*</code>. The buffer is never changed.</p>
-<p>csvdt is a program of its own, installed apart from Tuatara. The package needs
+<p>csvdt is a program of its own, not part of Tuatara. The package needs
 csvdt 1.2.0 or later, which takes a selection itself; an older one is refused
 with a message saying so. Its options and what they do are in its own help;
 <kbd>C-c v h</kbd> shows it. This manual covers what the package adds: which lines a run
 covers, how the arguments are typed, and what happens to the result.</p>
 <h2 id="01-what-the-csvdt-package-is--installing-csvdt"><span class="num">1.1</span> Installing csvdt</h2>
-<p>csvdt has a package for Fedora, Ubuntu (and Debian) and Arch, each published
-with a list of sums, <code>SHA256SUMS</code>, to check it against. On Fedora:</p>
+<p>When csvdt is not on the PATH, the first command that needs it asks whether to
+fetch it, with its size, its address and where it is kept. <kbd>y</kbd> fetches it in the
+background; run the command again once the echo row says it is there. It is kept
+only when its size and its SHA-256 sum are those the package gives, in the
+package's own directory, and nothing is installed in the system. After <kbd>n</kbd> you
+are not asked again until Tuatara is started anew; <kbd>M-x package-fetch-program</kbd>
+asks at any time. It needs <code>curl</code>.</p>
+<p>To have csvdt in a terminal too, install it yourself: the one on the PATH is
+used before one Tuatara fetched, and Tuatara never replaces it. csvdt has a
+package for Fedora, Ubuntu (and Debian) and Arch, each published with a list of
+sums, <code>SHA256SUMS</code>, to check it against. On Fedora:</p>
 <pre class="ex"><code class="language-sh">base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
 curl -LO $base/csvdt-1.4.3-1.x86_64.rpm
 curl -LO $base/SHA256SUMS
@@ -51,6 +60,8 @@ sudo dnf install ./csvdt-1.4.3-1.x86_64.rpm
 Ubuntu files end in <code>aarch64.rpm</code> and <code>arm64.deb</code>. Elsewhere, the one-file
 program <code>csvdt-x86_64-unknown-linux-musl</code> from the same place, checked the
 same way, goes on the PATH as <code>csvdt</code>.</p>
+<p>Which program is used, and how to have one in Tuatara and another in the
+terminal, is in Tuatara's manual, chapter 19, &quot;Choosing which program is used&quot;.</p>
 <h2 id="01-what-the-csvdt-package-is--the-keys"><span class="num">1.2</span> The keys</h2>
 <p>In a CSV or TSV (tab-separated values) buffer, the keys are under <kbd>C-c v</kbd>.
 Tuatara labels the prefix <code>csvdt</code> in its key help.</p>
@@ -241,7 +252,8 @@ buffer, whose text is kept:</p>
 Set them in the init file, after <code>:config</code> of <code>load-package</code>.</p>
 <h2 id="05-settings-and-the-csvdt-program--the-csvdt-program"><span class="num">5.1</span> The csvdt program</h2>
 <p><code>*csvdt-program*</code> is a name, looked for on the PATH, or a full path from <code>/</code> or
-<code>~</code>. A full path is the file that is run, and it is never looked for on the
+<code>~</code>. With the standard name, <code>csvdt</code>, one Tuatara fetched is used when there is
+none on the PATH. A full path is the file that is run, and it is never looked for on the
 PATH. A relative path such as <code>&quot;./target/release/csvdt&quot;</code> is refused, because it
 would run whatever file of that name stands beside the CSV file.</p>
 <pre class="ex"><code class="language-lisp">(load-package &quot;csvdt&quot; :source &quot;https://github.com/Tuatara-Editor/tuatara-csvdt&quot;

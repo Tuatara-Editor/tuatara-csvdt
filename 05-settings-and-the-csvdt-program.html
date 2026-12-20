@@ -13,7 +13,7 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>csvdt Manual</strong>
-<small>for Tuatara 0.90.70 and later</small>
+<small>for Tuatara 0.90.72 and later</small>
 <p class="tools"><a href="all.html">All on one page</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
@@ -28,7 +28,8 @@
 Set them in the init file, after <code>:config</code> of <code>load-package</code>.</p>
 <h2 id="the-csvdt-program"><span class="num">5.1</span> The csvdt program</h2>
 <p><code>*csvdt-program*</code> is a name, looked for on the PATH, or a full path from <code>/</code> or
-<code>~</code>. A full path is the file that is run, and it is never looked for on the
+<code>~</code>. With the standard name, <code>csvdt</code>, one Tuatara fetched is used when there is
+none on the PATH. A full path is the file that is run, and it is never looked for on the
 PATH. A relative path such as <code>&quot;./target/release/csvdt&quot;</code> is refused, because it
 would run whatever file of that name stands beside the CSV file.</p>
 <pre class="ex"><code class="language-lisp">(load-package &quot;csvdt&quot; :source &quot;https://github.com/Tuatara-Editor/tuatara-csvdt&quot;
