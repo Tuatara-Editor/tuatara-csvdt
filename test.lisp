@@ -816,3 +816,28 @@ line total."
          (named (cl-ppcre:register-groups-bind (version) ("(?m)^- Tuatara (\\S+) or later\\.$" readme) version)))
     (true needs)
     (is equal needs named)))
+
+(define-test (csvdt csvdt-fetched-from-the-release-named)
+  ;; what is fetched is of the version :newest names, for both processors
+  (let* ((source (alexandria:read-file-into-string (merge-pathnames "csvdt.lisp" *csvdt-test-root*)))
+         (newest (cl-ppcre:register-groups-bind (version) (":newest \"([0-9.]+)\"" source) version))
+         (addresses (cl-ppcre:all-matches-as-strings "https://\\S+/releases/download/[^\"]+" source)))
+    (is = 2 (length addresses))
+    (dolist (address addresses)
+      (true (search (format nil "/releases/download/~a/" newest) address) "~a" address))
+    (loop for processor in '("x86_64" "aarch64") for address in addresses
+          do (true (search processor address) "~a" address))))
+
+(define-test (csvdt csvdt-missing-is-quiet-as-a-file-opens)
+  ;; a CSV file opened with no csvdt there: nothing refused, asked or started
+  (let ((was csvdt::*csvdt-program*) (asked 0))
+    (sb-int:encapsulate 'tuatara.packages::offer-program 'counted
+                        (lambda (function &rest arguments) (declare (ignore function arguments)) (incf asked)))
+    (unwind-protect
+         (progn (setf csvdt::*csvdt-program* "csvdt-that-is-nowhere")
+                (is eq nil (csvdt::csvdt-ask-options-soon))
+                (is = 0 asked)
+                (fail (csvdt::csvdt-program))
+                (is = 1 asked "a command that needs it offers it"))
+      (setf csvdt::*csvdt-program* was)
+      (sb-int:unencapsulate 'tuatara.packages::offer-program 'counted))))

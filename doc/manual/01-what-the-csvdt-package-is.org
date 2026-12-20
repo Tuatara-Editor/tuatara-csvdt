@@ -9,7 +9,7 @@ csvdt converts the timestamps and durations in the records of a CSV file. The
 package hands it the buffer, in the background, and shows what csvdt writes in
 a buffer of its own, =*csvdt output*=. The buffer is never changed.
 
-csvdt is a program of its own, installed apart from Tuatara. The package needs
+csvdt is a program of its own, not part of Tuatara. The package needs
 csvdt 1.2.0 or later, which takes a selection itself; an older one is refused
 with a message saying so. Its options and what they do are in its own help;
 ~C-c v h~ shows it. This manual covers what the package adds: which lines a run
@@ -17,8 +17,18 @@ covers, how the arguments are typed, and what happens to the result.
 
 ** Installing csvdt
 
-csvdt has a package for Fedora, Ubuntu (and Debian) and Arch, each published
-with a list of sums, =SHA256SUMS=, to check it against. On Fedora:
+When csvdt is not on the PATH, the first command that needs it asks whether to
+fetch it, with its size, its address and where it is kept. ~y~ fetches it in the
+background; run the command again once the echo row says it is there. It is kept
+only when its size and its SHA-256 sum are those the package gives, in the
+package's own directory, and nothing is installed in the system. After ~n~ you
+are not asked again until Tuatara is started anew; ~M-x package-fetch-program~
+asks at any time. It needs =curl=.
+
+To have csvdt in a terminal too, install it yourself: the one on the PATH is
+used before one Tuatara fetched, and Tuatara never replaces it. csvdt has a
+package for Fedora, Ubuntu (and Debian) and Arch, each published with a list of
+sums, =SHA256SUMS=, to check it against. On Fedora:
 
 #+begin_src sh
 base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
@@ -35,6 +45,9 @@ On Ubuntu, the same with =csvdt_1.4.3-1_amd64.deb= and
 Ubuntu files end in =aarch64.rpm= and =arm64.deb=. Elsewhere, the one-file
 program =csvdt-x86_64-unknown-linux-musl= from the same place, checked the
 same way, goes on the PATH as =csvdt=.
+
+Which program is used, and how to have one in Tuatara and another in the
+terminal, is in Tuatara's manual, chapter 19, "Choosing which program is used".
 
 ** The keys
 

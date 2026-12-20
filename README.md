@@ -20,12 +20,19 @@ covers, how the arguments are typed and what the settings do.
 
 ## What it needs
 
-- Tuatara 0.90.70 or later.
-- csvdt 1.2.0 or later, a program of its own, installed apart from Tuatara. An
-  older one is refused with a message saying so.
+- Tuatara 0.90.72 or later.
+- csvdt 1.2.0 or later, a program of its own. An older one is refused with a
+  message saying so.
 - bwrap (bubblewrap), the sandbox csvdt runs in.
 
-Its package for your system, checked against its list of sums. On Fedora:
+When csvdt is not on the PATH, the first command that needs it asks whether to
+fetch it (2.6 MB), and `M-x package-fetch-program` asks at any time. Tuatara
+checks it against the sum this package gives and keeps it for itself, nothing
+installed in the system. That is enough to use the package; curl must be there.
+
+To have csvdt in a terminal too, install its package for your system, checked
+against its list of sums. A csvdt on the PATH is used before one Tuatara
+fetched. On Fedora:
 
 ```sh
 base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release

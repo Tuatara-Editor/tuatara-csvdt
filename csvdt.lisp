@@ -1,6 +1,6 @@
 ;;;; csvdt.lisp --- csvdt run over a buffer, a selection or banked lines, its result in a buffer of its own.
 ;;;; Copyright (C) 2025-2026 Michael A Jones.  GPL-3.0-or-later; see LICENSE.
-;;;; Needs: Tuatara 0.90.70
+;;;; Needs: Tuatara 0.90.72
 ;;;;
 ;;;; A package, not part of the editor: loaded by (load-package "csvdt") in
 ;;;; the init file. It drives csvdt, a program of its own that converts the
@@ -40,7 +40,13 @@
 (declare-package-needs
  ;; 1.2.0 is the first that reads --lines
  '("csvdt" "converts timestamps and durations in CSV" :required t :setting *csvdt-program*
-   :oldest "1.2.0" :newest "1.4.3" :install "get it from github.com/Tuatara-Editor/tuatara-csvdt"))
+   :oldest "1.2.0" :newest "1.4.3" :install "get it from github.com/Tuatara-Editor/tuatara-csvdt"
+   :releases "https://github.com/Tuatara-Editor/tuatara-csvdt"
+   ;; the files of the release named by :newest, with the sums of its SHA256SUMS
+   :fetch (("x86_64" "https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/1.4.3/csvdt-x86_64-unknown-linux-musl"
+            2551448 "d5f372aed5e4c17c06ead73595a130d642623cee1018e4d9eb93b0785bd482ca")
+           ("aarch64" "https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/1.4.3/csvdt-aarch64-unknown-linux-musl"
+            2582824 "e074798b6215679f89a5bc0afa105b433d0261a63999b9c9b42f390eda0d593d"))))
 
 (define-package-setting *csvdt-default-arguments* "-H -p"
   "The arguments a csvdt command line starts with, selected.
@@ -205,9 +211,8 @@ since they were asked (*CSVDT-OPTIONS-CACHE*)."
 CSV buffer opens and while a command line is typed, so that completing an
 option and the run after it find them kept; nothing when they are kept
 already. A csvdt that cannot be asked is said by the command that needs it."
-  (unless (or (handler-case (csvdt-options-kept-p)
-                ;; no csvdt to ask: the command that needs it says why
-                (error () t))
+  (unless (or (null (package-program '*csvdt-program* :quietly t))
+              (csvdt-options-kept-p)
               (some #'csvdt-options-job-p (jobs-of buffer :running t)))
     (start-job-thread (make-csvdt-options-job buffer)
                       (lambda (job)
