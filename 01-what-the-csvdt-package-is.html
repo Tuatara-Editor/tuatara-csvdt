@@ -45,15 +45,15 @@ used before one Tuatara fetched, and Tuatara never replaces it. csvdt has a
 package for Fedora, Ubuntu (and Debian) and Arch, each published with a list of
 sums, <code>SHA256SUMS</code>, to check it against. On Fedora:</p>
 <pre class="ex"><code class="language-sh">base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
-curl -LO $base/csvdt-1.4.3-1.x86_64.rpm
+curl -LO $base/csvdt-1.4.4-1.x86_64.rpm
 curl -LO $base/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
-sudo dnf install ./csvdt-1.4.3-1.x86_64.rpm
+sudo dnf install ./csvdt-1.4.4-1.x86_64.rpm
 </code></pre>
-<p>On Ubuntu, the same with <code>csvdt_1.4.3-1_amd64.deb</code> and
-<code>sudo apt install ./csvdt_1.4.3-1_amd64.deb</code>; on Arch, with
-<code>csvdt-1.4.3-1-x86_64.pkg.tar.zst</code> and
-<code>sudo pacman -U csvdt-1.4.3-1-x86_64.pkg.tar.zst</code>. On aarch64 the Fedora and
+<p>On Ubuntu, the same with <code>csvdt_1.4.4-1_amd64.deb</code> and
+<code>sudo apt install ./csvdt_1.4.4-1_amd64.deb</code>; on Arch, with
+<code>csvdt-1.4.4-1-x86_64.pkg.tar.zst</code> and
+<code>sudo pacman -U csvdt-1.4.4-1-x86_64.pkg.tar.zst</code>. On aarch64 the Fedora and
 Ubuntu files end in <code>aarch64.rpm</code> and <code>arm64.deb</code>. Elsewhere, the one-file
 program <code>csvdt-x86_64-unknown-linux-musl</code> from the same place, checked the
 same way, goes on the PATH as <code>csvdt</code>.</p>
