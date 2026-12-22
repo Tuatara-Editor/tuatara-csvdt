@@ -163,6 +163,21 @@ class TextTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "outside the crate"):
                 licences.render([crate])
 
+    def test_a_licence_linked_to_outside_is_refused_whatever_names_it(self):
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, "secret.txt"), "w") as handle:
+                handle.write("not for publishing\n")
+            crate = package(root, "a")
+            os.symlink("../secret.txt", os.path.join(root, "a", "LICENSE-APACHE"))
+            with self.assertRaisesRegex(ValueError, "LICENSE-APACHE is outside the crate"):
+                licences.render([crate])
+
+    def test_a_licence_linked_to_within_the_crate_is_read(self):
+        with tempfile.TemporaryDirectory() as root:
+            crate = package(root, "a")
+            os.symlink("LICENSE-MIT", os.path.join(root, "a", "LICENSE"))
+            self.assertIn("--- LICENSE ---", licences.render([crate]))
+
     def test_a_license_file_in_a_subdirectory_is_read(self):
         with tempfile.TemporaryDirectory() as root:
             crate = package(root, "a")

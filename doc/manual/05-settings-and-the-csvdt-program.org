@@ -12,9 +12,9 @@ Set them in the init file, after =:config= of =load-package=.
 
 =*csvdt-program*= is a name, looked for on the PATH, or a full path from =/= or
 =~=. With the standard name, =csvdt=, one Tuatara fetched is used when there is
-none on the PATH. A full path is the file that is run, and it is never looked for on the
-PATH. A relative path such as ="./target/release/csvdt"= is refused, because it
-would run whatever file of that name stands beside the CSV file.
+none on the PATH. A full path is the file that is run, and it is never looked
+for on the PATH. A relative path such as ="./target/release/csvdt"= is refused,
+because it would run whatever file of that name stands beside the CSV file.
 
 #+begin_src lisp
 (load-package "csvdt" :source "https://github.com/Tuatara-Editor/tuatara-csvdt"

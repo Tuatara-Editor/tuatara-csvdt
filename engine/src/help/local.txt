@@ -7,10 +7,9 @@ named, the local one is used: the zone in the TZ environment
 variable, or the system's configured zone when TZ isn't set.
 Either way the zone is looked up in the IANA time zone database
 built into this binary rather than the one installed on the
-machine.
-Bundling the data keeps the rules out of the host's hands: the
-same TZ gives the same answer wherever it runs, whatever data
-that host happens to carry.
+machine. Bundling the data keeps the rules out of the host's
+hands: the same TZ gives the same answer wherever it runs,
+whatever data that host happens to carry.
 
 Run --version to see which release is built in. Unless the
 command names it, the zone itself still comes from the
@@ -25,12 +24,11 @@ by either.
 
 KNOWN LIMITS, at the end of this help, sets out what -l depends
 on. A zone named after the comma, or in TZ, that this binary
-does not know is refused
-rather than answered: otherwise a misspelt name would fall
-through to UTC, and a result would carry +00:00 as though it
-were the zone asked for, with nothing to show it. The message
-names the bundled release, since a zone newer than this build is
-a different problem from a typo.
+does not know is refused rather than answered: otherwise a
+misspelt name would fall through to UTC, and a result would
+carry +00:00 as though it were the zone asked for, with nothing
+to show it. The message names the bundled release, since a zone
+newer than this build is a different problem from a typo.
 
 A TZ naming a zone (e.g. TZ=America/Chicago) is honoured the
 same way on every platform, and so is a TZ holding POSIX rules

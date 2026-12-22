@@ -88,11 +88,18 @@ echo "   Each should be an example naming the release being made. One that is"
 echo "   a statement about an earlier release now names this one instead."
 
 # Anything left saying the old version is either history, which is right,
-# or a place this script does not know about, which is worth seeing.
+# or a place this script does not know about, which is worth seeing. The whole
+# repository is looked through, what git ignores left out; --no-index, so that a
+# copy that is no repository can be too.
+left=$(cd .. && git grep --no-index --exclude-standard -nF "$old" -- . ':!engine/Cargo.lock' || true)
+after='^csvdt\.lisp:'
 echo
 echo "== still says $old (history in released sections is expected)"
-grep -rnF "$old" --include='*.toml' --include='*.md' . 2>/dev/null \
-    | grep -v '^./target' | grep -v '^./Cargo.lock' | sed 's/^/   /' || true
+{ grep -v "$after" <<<"$left" || true; } | sed 's/^/   /'
+
+echo
+echo "== to change once $new is published, with the sums of its SHA256SUMS"
+{ grep "$after" <<<"$left" || true; } | sed 's/^/   /'
 
 echo
 echo "== left to do by hand"

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- `--peek` shows a field longer than 65,535 characters, such as the rest of a
+  file after a quote that is never closed, where it ended with a panic. A
+  field is shown to its 200th character, with the number of characters left
+  after it: a field of 300 MB was printed three times over.
+- `--fill-log` replaces an existing log only when its first row is logged or
+  the run ends well. A mistyped input name, an input in UTF-16 or a first
+  record that is not UTF-8 emptied the log of an earlier run.
+- The help no longer says that no place has ever used an offset beyond -12:00
+  to +14:00: none does today, but Manila and Alaska did until the date line
+  was moved past them. The README is put right on `EST5EDT`, on the length
+  and width of the help, and on the names of the licence files.
+- The release notes name the licence files as they are published, one for each
+  platform.
+
 ## 1.4.3
 
 - The help for `-t/--twelve-hour` says in its first sentence, which short

@@ -69,8 +69,8 @@ The only file csvdt creates unasked, and only for a moment.
 .B \-\-flexible=widest
 reads its input twice, once to find the widest record and once to pad every
 row out to it, so an input that cannot be rewound is copied here first: a
-pipe, or standard input. A file argument is read twice directly and no copy
-is made.
+pipe, named or not, or standard input. A regular file is read twice directly
+and no copy is made.
 .IP
 Created with mode 0600, since the copy holds the whole of an input that is
 often a log, and its name removed at once: the run reads and writes the
@@ -84,7 +84,9 @@ The destination this option names is the other file csvdt creates, and the
 only one it creates because it was told to. An existing one is replaced
 rather than added to, so a run's log is that run's and no other's, and a
 destination that is the input, or where the output is going, is refused
-before anything is opened.
+before anything is opened. It is replaced when the first row is logged or the
+run ends well, so a run whose input is refused before then leaves an earlier
+log as it was.
 .IP
 It carries a line number, a record number, a field count and what was done,
 for each record that did not match the width \(em and no field of the input,

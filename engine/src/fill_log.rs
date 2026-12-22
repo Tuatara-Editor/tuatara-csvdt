@@ -8,8 +8,8 @@ use crate::note;
 /// Refuses a '--fill-log' destination that is the input, or where the output
 /// is going.
 ///
-/// The log is created, and creating truncates, so this is asked before the
-/// file is opened rather than after. 'csvdt -f=widest --fill-log data.csv
+/// The log replaces what its file holds, so this is asked before the file is
+/// opened rather than after. 'csvdt -f=widest --fill-log data.csv
 /// data.csv' would empty the input, read the empty file it had just made, write
 /// nothing and exit 0: the same loss refuse_input_that_is_also_the_output
 /// guards against, by a route that guard does not watch.
@@ -40,9 +40,9 @@ pub(crate) fn refuse_fill_log_that_is_the_input_or_the_output(
         return Err(Box::new(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             format!("'{destination}' is both the input and where \
-                     '--fill-log' would write. The log is created before the \
-                     input is read, so this would empty the file csvdt is \
-                     about to convert. Name another file, or '-' for standard \
+                     '--fill-log' would write. The log replaces what the file \
+                     holds, so this would empty the file csvdt is about to \
+                     convert. Name another file, or '-' for standard \
                      error"))));
     }
 
@@ -75,22 +75,40 @@ pub(crate) fn is_stderr(destination: &std::path::Path) -> bool {
 /// end: a file where every row is short would otherwise be held in memory
 /// entire, against a design whose memory grows with the widest record and not
 /// with the file.
+///
+/// The file is opened at the start, so that one csvdt cannot write is said
+/// before the run does its work, but what it holds is replaced only when the
+/// first row is logged or the run ends well. A run whose input is refused, as
+/// one in UTF-16 or one whose first record is not UTF-8, leaves an earlier log
+/// as it was.
 pub(crate) struct FillLog {
-    /// The log, as CSV, to its file or standard error.
-    writer: csv::Writer<Box<dyn std::io::Write>>,
+    /// The destination, opened and not yet emptied, until the log is begun.
+    waiting: Option<Destination>,
+    /// The log, as CSV, once it is begun.
+    writer: Option<csv::Writer<Box<dyn std::io::Write>>>,
     /// How many rows have been logged, for the line said at the end.
     rows: u64,
 }
 
+/// Where a log goes, opened.
+enum Destination {
+    /// Standard error, for '-'.
+    Stderr,
+    /// A file, whose contents the log replaces.
+    File(std::fs::File),
+}
+
 impl FillLog {
     /// '-' means stderr, for looking at a run rather than keeping it. Anything
-    /// else is a path, created rather than appended to: a log that grew across
-    /// runs would describe rows from an input that has since changed.
+    /// else is a path, whose contents the log replaces rather than adds to: a
+    /// log that grew across runs would describe rows from an input that has
+    /// since changed.
     pub(crate) fn open(destination: &std::path::Path) -> Result<Self, Box<dyn Error>> {
-        let sink: Box<dyn std::io::Write> = if is_stderr(destination) {
-            Box::new(std::io::stderr())
+        let waiting = if is_stderr(destination) {
+            Destination::Stderr
         } else {
-            Box::new(std::fs::File::create(destination).map_err(|error| {
+            let opened = std::fs::OpenOptions::new().write(true).create(true).open(destination);
+            Destination::File(opened.map_err(|error| {
                 std::io::Error::new(
                     error.kind(),
                     format!(
@@ -102,10 +120,28 @@ impl FillLog {
                 )
             })?)
         };
-        let mut writer = csv::Writer::from_writer(sink);
-        writer.write_record(
-            ["line", "record", "fields", "width", "delta", "status"])?;
-        Ok(FillLog { writer, rows: 0 })
+        Ok(FillLog { waiting: Some(waiting), writer: None, rows: 0 })
+    }
+
+    /// The log's writer, begun with its header the first time it is asked
+    /// for: a file is emptied then, unless it is not a regular one, such as a
+    /// pipe or a terminal.
+    fn begun(&mut self) -> Result<&mut csv::Writer<Box<dyn std::io::Write>>, Box<dyn Error>> {
+        if let Some(waiting) = self.waiting.take() {
+            let sink: Box<dyn std::io::Write> = match waiting {
+                Destination::Stderr => Box::new(std::io::stderr()),
+                Destination::File(file) => {
+                    if file.metadata()?.is_file() {
+                        file.set_len(0)?;
+                    }
+                    Box::new(file)
+                },
+            };
+            let mut writer = csv::Writer::from_writer(sink);
+            writer.write_record(["line", "record", "fields", "width", "delta", "status"])?;
+            self.writer = Some(writer);
+        }
+        Ok(self.writer.as_mut().expect("the log is begun above"))
     }
 
     /// Logs one record, AT its physical line and its record number: 'line' is
@@ -120,7 +156,7 @@ impl FillLog {
         action: &str,
     ) -> Result<(), Box<dyn Error>> {
         let (line, record) = at;
-        self.writer.write_record([
+        self.begun()?.write_record([
             &line.to_string(),
             &record.to_string(),
             &fields.to_string(),
@@ -150,7 +186,7 @@ impl FillLog {
     /// that could not be written is worth an exit status, since the whole
     /// point of it is to be read afterwards.
     pub(crate) fn finish(mut self) -> Result<u64, Box<dyn Error>> {
-        self.writer.flush()?;
+        self.begun()?.flush()?;
         Ok(self.rows)
     }
 }
@@ -160,8 +196,8 @@ impl FillLog {
 /// two logs of the same file would otherwise have to guess.
 ///
 /// Only when a log was asked for: a run that did not ask has not changed how
-/// it reports. And said even when the count is zero, because "no rows" is the
-/// answer a reader wanted, a log that is only a header line reads like one
+/// it reports. It is said even when the count is zero, because "no rows" is the
+/// answer a reader wanted, and a log that is only a header line reads like one
 /// that failed to be written.
 pub(crate) fn report_fill_log(rows: u64, args: &ArgumentFlags) {
     let destination = match args.fill_log.as_deref() {

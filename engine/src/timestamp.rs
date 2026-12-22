@@ -607,7 +607,7 @@ pub(crate) fn is_last_day_of_month(date: Date) -> bool {
 }
 
 /// How many digits follow the first '.', which in anything RFC3339-shaped is
-/// the start of the fractional seconds, no other part of the format holds a
+/// the start of the fractional seconds, as no other part of the format holds a
 /// dot. A value where it is something else entirely fails to parse either way.
 pub(crate) fn fractional_digits(value: &str) -> usize {
     match value.find('.') {

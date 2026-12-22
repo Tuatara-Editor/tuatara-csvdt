@@ -46,8 +46,8 @@ pub(crate) fn locate_out_of_bound(
 
 /// Clamps -i's column into a valid index for this record instead of
 /// producing an out-of-bound error: negative (or otherwise too low) becomes
-/// the first column, too high becomes the last, -i's target can never be
-/// out of bound.
+/// the first column, and too high becomes the last, so -i's target can never
+/// be out of bound.
 pub(crate) fn clamp_insert_column(value: i64, len: usize) -> usize {
     if len == 0 {
         return 0;
@@ -306,7 +306,7 @@ pub(crate) fn plan_row_edit(
                 // No previous row yet (first row, or every row so far failed
                 // to parse) means there's nothing to measure against, so the
                 // duration is zero. Tracked with None rather than a sentinel
-                // timestamp, a sentinel would make real data holding that
+                // timestamp, which would make real data holding that
                 // exact instant (e.g. the Unix epoch, which is how a lot of
                 // exports write a null date) look like "no previous row" and
                 // silently report PT0S.

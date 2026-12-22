@@ -59,13 +59,17 @@ The help is csvdt's own =--help=, read from the program each time. The options
 offered for completion come from =csvdt --list-options=. The package keeps them
 against the program's real path and the time it was written, so a rebuilt csvdt
 is asked again and an unchanged one is not run just to find that out. A csvdt
-too old to list its options has them read from =--help= instead. When a run,
-the help or the version finds them not yet asked, csvdt is asked in the
-background and the command goes on when it answers; a run is refused if the
-buffer changed meanwhile. Pressing ~TAB~ before they are in says so. The lines
-run before, for ~M-p~, are the last 200.
+whose list is in a format this package does not know has them read from
+=--help= instead. When a run finds them not yet asked, csvdt is asked in the
+background and the run goes on when it answers; it is refused if the buffer
+changed meanwhile. The help and the version do not wait for them: each runs
+=--help= or =--version= itself, in the background. Pressing ~TAB~ before the
+options are in says so. The lines run before, for ~M-p~, are the last 200.
 
-Nothing in the package needs updating when csvdt changes. Only one option is
-named, =--lines=, which tells csvdt which lines a run over part of a buffer
-means. The tests hold it to an option csvdt still reports, and fail if any
-other option csvdt reports is named in the package.
+New options need no change here: the csvdt that Tuatara fetches is the one the
+package names, so a newer csvdt reaches you with a new version of the package.
+Four options are named in the package: =--lines=, which tells csvdt which lines
+a run over part of a buffer means, and =--list-options=, =--help= and
+=--version=, which ask csvdt about itself. The tests hold =--lines= to an option
+csvdt still reports, and fail if any option csvdt reports, other than those
+four, is named in the package.

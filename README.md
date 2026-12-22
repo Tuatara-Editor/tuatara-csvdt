@@ -61,12 +61,17 @@ mkdir -p ~/.local/bin
 install -m 755 csvdt-x86_64-unknown-linux-musl ~/.local/bin/csvdt
 ```
 
+The list of sums finds a damaged download, not a file swapped on the server.
+When Tuatara fetches csvdt, the check that counts is the size and sum this
+package gives.
+
 `csvdt --version` in a new terminal says it is there. If csvdt is not on the
 PATH, the manual says how to name its path.
 
 ## Installing it, step by step
 
-1. **Install csvdt**, as above.
+1. **Leave csvdt to Tuatara**, which fetches it on a yes, or install it as
+   above.
 2. **Open your init file**: in Tuatara press `C-x C-f`, type
    `~/.config/tuatara/init.lisp` and press `RET`.
 3. **Add this line** to it:

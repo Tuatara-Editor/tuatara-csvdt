@@ -124,7 +124,7 @@ same way.
 -o/--offset ACCEPTS ONLY REAL OFFSETS
 -12:00 through +14:00. A typo beyond that range is refused
 rather than converted, so it cannot quietly produce a timestamp
-carrying an offset no place has ever used.
+carrying an offset no place uses today.
 
 A CLOSING QUOTE FOLLOWED BY TEXT IS NOT REPORTED
 A quoted field whose closing quote has more text after it, as

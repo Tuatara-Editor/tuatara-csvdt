@@ -226,7 +226,7 @@ pub(crate) fn reader_writer(args: ArgumentFlags) -> Result<(), Box<dyn Error>> {
         // write and a 200 MB one several minutes; at 1 MiB the constant
         // falls by 128, which is the difference between slow and hung. The
         // asymptote is csv-core's to fix; this buys back the constant for
-        // one MiB of a ten MiB floor.
+        // one MiB.
         .buffer_capacity(1 << 20);
 
     // Told the comment character, so a field holding it is quoted and the
@@ -254,62 +254,55 @@ pub(crate) fn reader_writer(args: ArgumentFlags) -> Result<(), Box<dyn Error>> {
     }
     let mut writer = writer_builder.from_writer(std::io::stdout());
 
-    // --flexible=widest reads the input twice: once to find the widest record,
-    // then again to pad every row out to it. A named file can simply be opened
-    // again; standard input cannot be rewound, so it is copied to a temporary
-    // file first. Either way the counting pass finishes before anything is
-    // written, so stdout only ever sees fully padded rows.
+    // A log that would empty the input is refused before the input is
+    // opened: a fifo opened to read waits for its writer, which would be this
+    // run.
+    if let Some(destination) = &args.fill_log {
+        refuse_fill_log_that_is_the_input_or_the_output(destination, args.input_file.as_deref())?;
+    }
+    let mut named = match &args.input_file {
+        Some(path) => Some(open_input_or_explain(path, &args)?),
+        None => None,
+    };
     // Opened before the input is copied to a spool or counted, so a
     // destination that cannot be written is reported before the run does its
     // work rather than after: a widest run over a large pipe would otherwise
-    // copy the whole of it before finding out it had nowhere to report.
+    // copy the whole of it before finding out it had nowhere to report. What
+    // the file holds is replaced only when the log has its first row or the
+    // run ends well, so an input refused leaves an earlier log as it was.
     let mut fill_log = match &args.fill_log {
-        Some(destination) => {
-            refuse_fill_log_that_is_the_input_or_the_output(
-                destination, args.input_file.as_deref())?;
-            Some(FillLog::open(destination)?)
-        },
+        Some(destination) => Some(FillLog::open(destination)?),
         None => None,
     };
 
-    // A named input that cannot be read twice is spooled just as standard
-    // input is. Only Widest reads twice, so nothing else pays for this. Both
-    // passes read the spool through the handle it was made with, so it needs
-    // no name in the temporary directory.
+    // --flexible=widest reads the input twice: once to find the widest record,
+    // then again to pad every row out to it. A regular file can simply be read
+    // again; standard input, or a named input that is a pipe, cannot be
+    // rewound, so it is copied to a temporary file first. Only Widest reads
+    // twice, so nothing else pays for this. Both passes read the spool through
+    // the handle it was made with, so it needs no name in the temporary
+    // directory. Either way the counting pass finishes before anything is
+    // written, so stdout only ever sees fully padded rows.
     let spooled = match (&args.input_file, args.fill_mode) {
-        (Some(path), FillMode::Widest) if !is_rereadable(path) => Some(spool(open_input(path)?)?),
+        (Some(path), FillMode::Widest) if !is_rereadable(path) => named.take().map(spool).transpose()?,
         (None, FillMode::Widest) => Some(spool(std::io::stdin())?),
         _ => None,
     };
 
-    let scanned_width = match (&spooled, args.input_file.as_deref(), args.fill_mode) {
+    let scanned_width = match (&spooled, &mut named, args.fill_mode) {
         (Some(spool), _, _) => Some(scan_widest_record(&args, spool.rewound()?)?),
-        (None, Some(path), FillMode::Widest) => Some(scan_widest_record(&args, open_input(path)?)?),
+        (None, Some(file), FillMode::Widest) => {
+            let widest = scan_widest_record(&args, &*file)?;
+            std::io::Seek::rewind(file)?;
+            Some(widest)
+        },
         _ => None,
     };
 
-    let input: Box<dyn std::io::Read> = match (&spooled, args.input_file.as_deref()) {
+    let input: Box<dyn std::io::Read> = match (&spooled, named) {
         (Some(spool), _) => Box::new(spool.rewound()?),
+        (None, Some(file)) => Box::new(file),
         (None, None) => Box::new(std::io::stdin()),
-        (None, Some(path)) => {
-            let file = match open_input(path) {
-                Ok(file) => file,
-                Err(err) => {
-                    // --flexible's mode has to be attached with '=', so writing
-                    // "-f fix" leaves "fix" sitting where the file goes. Say
-                    // that, rather than only reporting a file nobody named.
-                    let mode = path.to_str().filter(|name| matches!(*name, "fix" | "keep" | "widest"));
-                    if let (true, Some(mode)) = (args.flexible_record, mode) {
-                        return Err(Box::new(std::io::Error::new(
-                            std::io::ErrorKind::InvalidInput,
-                            format!("no file named '{mode}'. If you meant the \
-                                     --flexible mode, attach it: -f={mode}"))));
-                    }
-                    return Err(err);
-                },
-            };
-            Box::new(file)
-        },
     };
     let (input, lines) = count_lines(end_in_newline(reject_utf16(input)?, &args), args.read_as_comment);
     if args.peek {
@@ -329,6 +322,22 @@ pub(crate) fn reader_writer(args: ArgumentFlags) -> Result<(), Box<dyn Error>> {
     report_tally(&tally, args.read_as_comment,
                  args.output_delimiter.unwrap_or(','))?;
     Ok(())
+}
+
+/// Opens the input at PATH as [`open_input`] does, saying, where PATH is the
+/// name of a --flexible mode and there is no such file, how the mode is given:
+/// it has to be attached with '=', so "-f fix" leaves "fix" where the file goes.
+fn open_input_or_explain(
+    path: &std::path::Path, args: &ArgumentFlags,
+) -> Result<std::fs::File, Box<dyn Error>> {
+    let mode = path.to_str().filter(|name| matches!(*name, "fix" | "keep" | "widest"));
+    match (open_input(path), mode) {
+        (Err(_), Some(mode)) if args.flexible_record => Err(Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("no file named '{mode}'. If you meant the \
+                     --flexible mode, attach it: -f={mode}")))),
+        (opened, _) => opened,
+    }
 }
 
 /// Reads every record of INPUT as the options describe, pads and edits it as
@@ -353,11 +362,6 @@ pub(crate) fn process_stream<R: std::io::Read, W: std::io::Write>(
     let trim_fields = matches!(args.whitespace_trim, csv::Trim::All | csv::Trim::Fields);
     let mut tally = Tally::default();
     let mut previous_stamp: Option<Stamp> = None;
-    // Where a record is, as the fill log and the out-of-bound message give
-    // it: the physical line it starts on, and its number among the records.
-    let at = |position: Option<&csv::Position>| {
-        (lines.line_of(position), position.map_or(0, csv::Position::record))
-    };
 
     // The width --flexible=fix pads out to. Streaming with flat memory means
     // the widest row can't be known without reading the whole file first, so
@@ -407,7 +411,7 @@ pub(crate) fn process_stream<R: std::io::Read, W: std::io::Write>(
             // header that is means the input changed between the two reads,
             // which is reported in the same terms as for a data row rather
             // than left to the writer's bare record-length error.
-            fit_to_width(&mut headers, &mut fill_width, args.fill_mode, fill_log.as_deref_mut(), &at)?;
+            fit_to_width(&mut headers, &mut fill_width, args.fill_mode, fill_log.as_deref_mut(), lines)?;
             // Planned and written as a row is, from fields borrowed from the
             // record, so a header is never copied whole.
             let edit = plan_header_edit(headers.len(), args)
@@ -495,15 +499,12 @@ fn convert_row<W: std::io::Write>(
     previous: &mut Option<Stamp>,
     tally: &mut Tally,
 ) -> Result<(), Box<dyn Error>> {
-    let at = |position: Option<&csv::Position>| {
-        (lines.line_of(position), position.map_or(0, csv::Position::record))
-    };
     // Padded before the action runs, so a column index refers to the
     // rectangular row: an action pointed at a field this row was missing
     // sees an empty value rather than an out-of-bound error.
-    fit_to_width(record, width, args.fill_mode, fill_log, &at)?;
+    fit_to_width(record, width, args.fill_mode, fill_log, lines)?;
     let (edit, next_stamp) = plan_row_edit(record, args, *previous)
-        .map_err(|error| locate_out_of_bound(error, record, Some(at(record.position()))))?;
+        .map_err(|error| locate_out_of_bound(error, record, Some(lines.place_of(record.position()))))?;
     tally.record(&edit);
     // Must be built per row: it borrows `record`, which the next
     // read_record() overwrites, so it cannot be hoisted out of the loop.
@@ -580,7 +581,7 @@ fn fit_to_width(
     width: &mut Option<usize>,
     mode: FillMode,
     fill_log: Option<&mut FillLog>,
-    at: &impl Fn(Option<&csv::Position>) -> (u64, u64),
+    lines: &Lines,
 ) -> Result<(), Box<dyn Error>> {
     if mode == FillMode::Off && fill_log.is_none() {
         return Ok(());
@@ -590,7 +591,7 @@ fn fit_to_width(
     if record.len() == width {
         return Ok(());
     }
-    fit_uneven_record(record, width, mode, fill_log, at)
+    fit_uneven_record(record, width, mode, fill_log, lines)
 }
 
 /// Does what [`fit_to_width`] says for a record whose width is not WIDTH:
@@ -602,7 +603,7 @@ fn fit_uneven_record(
     width: usize,
     mode: FillMode,
     fill_log: Option<&mut FillLog>,
-    at: &impl Fn(Option<&csv::Position>) -> (u64, u64),
+    lines: &Lines,
 ) -> Result<(), Box<dyn Error>> {
     let length = record.len();
     let outcome = match (length > width, mode) {
@@ -611,7 +612,7 @@ fn fit_uneven_record(
         (false, _) => "padded",
     };
     if let Some(log) = fill_log {
-        log.note(at(record.position()), length, width, outcome)?;
+        log.note(lines.place_of(record.position()), length, width, outcome)?;
     }
     if mode == FillMode::Off {
         return Ok(());

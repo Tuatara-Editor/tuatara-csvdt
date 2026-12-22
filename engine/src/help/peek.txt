@@ -39,6 +39,11 @@ right-to-left text, is shown by its code point, an escape as
 run by the terminal. A backslash is shown doubled, so neither
 form can be mistaken for the field's own text.
 
+A field is shown to its 200th character, and the rest is counted
+after it, as '[69800 more characters]': an unclosed quote makes
+a field of the rest of the file, which shown whole would be a
+table nobody can read.
+
 Reads the file the way a run would: '--read-delimiter',
 '--comment', '--single-quote' and '--trim' all apply, so the
 columns are the ones a run would see. Uneven records are shown

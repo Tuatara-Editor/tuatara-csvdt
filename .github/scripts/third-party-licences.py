@@ -118,25 +118,23 @@ def licence_files(package):
 
     Taken from the top of the directory holding its Cargo.toml, plus the
     file its `license-file` names.  The text is read as UTF-8; a file that is
-    not, or is empty, raises ValueError naming it.  A `license-file` that
-    resolves, through `..` or a link, to a place outside the directory raises
-    ValueError too: a crate does not get to choose which file of the machine
-    ends up in the published text.
+    not, or is empty, raises ValueError naming it.  One that resolves, through
+    `..` or a link, to a place outside the directory raises ValueError too: a
+    crate does not get to choose which file of the machine ends up in the
+    published text.
     """
     directory = os.path.dirname(package["manifest_path"])
+    inside = os.path.realpath(directory)
     names = {n for n in os.listdir(directory)
              if FILE_NAME.match(n) and os.path.isfile(os.path.join(directory, n))}
     if package.get("license_file"):
-        named = os.path.join(directory, package["license_file"])
-        inside = os.path.realpath(directory)
-        if os.path.commonpath([inside, os.path.realpath(named)]) != inside:
-            raise ValueError(f"{package['name']} {package['version']}: "
-                             f"license-file {package['license_file']} is "
-                             "outside the crate's own directory")
-        names.add(os.path.relpath(named, directory))
+        names.add(os.path.normpath(package["license_file"]))
     files = []
     for name in sorted(names):
-        path = os.path.join(directory, name)
+        path = os.path.realpath(os.path.join(directory, name))
+        if os.path.commonpath([inside, path]) != inside:
+            raise ValueError(f"{package['name']} {package['version']}: "
+                             f"{name} is outside the crate's own directory")
         try:
             with open(path, encoding="utf-8") as handle:
                 text = handle.read()

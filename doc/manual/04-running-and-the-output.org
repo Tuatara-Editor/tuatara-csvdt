@@ -9,7 +9,7 @@ What happens while csvdt runs, and where the result goes.
 
 A quick run looks instant. One that takes more than half a second carries on in
 the background with the editor free. The letter =P= is lit in the mode line,
-~C-x j~ lists the job, and ~C-x J~ (=M-x stop-job=) ends csvdt. A second run
+~C-x j~ lists the job, and ~C-x J~ (~M-x stop-job~) ends csvdt. A second run
 over the same buffer while one is going is refused, not queued.
 
 csvdt runs shut in by the sandbox (=bwrap=): it reads the lines on its standard

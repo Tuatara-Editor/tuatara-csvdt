@@ -168,16 +168,20 @@ sound header wants 'fix'. A file whose first record is the
 unreliable one wants 'widest'. A file with one stray wide row
 wants neither until that row is dealt with.
 
-The file is created, not appended to. A log that grew across
-runs would describe rows from an input that has since changed,
-and it is the run's own account or nothing.
+The file's contents are replaced, not added to. A log that grew
+across runs would describe rows from an input that has since
+changed, and it is the run's own account or nothing. They are
+replaced when the first row is logged, or when the run ends
+well, so a run whose input is refused before then -- a name
+mistyped, UTF-16, a first record that is not UTF-8 -- leaves an
+earlier log as it was.
 
-Creating is what truncates, so a destination that is the input,
-or where the output is going, is refused before anything is
-opened. Naming the input emptied it and then read the empty file
-it had made, reporting nothing wrong. The two are compared as
-files rather than as names, so a symbolic link to the input is
-refused with it, and so is '/dev/stdout' -- whose rows would
+Replacing is what empties the file, so a destination that is the
+input, or where the output is going, is refused before anything
+is opened. Naming the input emptied it and then read the empty
+file it had made, reporting nothing wrong. The two are compared
+as files rather than as names, so a symbolic link to the input
+is refused with it, and so is '/dev/stdout' -- whose rows would
 arrive in the middle of the conversion.
 
 Keeping it is the point. The WARNING above says the filled copy

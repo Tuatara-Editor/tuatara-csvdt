@@ -114,8 +114,8 @@ def unexpected_changes(old, new, root="csvdt"):
         if name in allowed or old.get(key) == new.get(key):
             continue
         if key not in new:
-            gone = [version for (n, version) in new if n == name]
-            if not gone:
+            # a version replaced by another is told of where that one is met
+            if not any(n == name for (n, _) in set(new) - set(old)):
                 problems.append(f"{name} {key[1]}: removed")
         elif key not in old:
             had = [version for (n, version) in old if n == name]

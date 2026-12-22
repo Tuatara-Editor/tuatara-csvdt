@@ -36,8 +36,8 @@ pub(crate) fn arrange_page(rendered: &[u8], trailing_headings: &[&str], suppleme
 /// next: no width is measured, so an option added later reads like its
 /// neighbours whether its name is short or long. On a tag already too wide to
 /// share its line the break falls where roff was going to break anyway, and
-/// the page is unchanged, which is why this needs no test of length, and
-/// has none to get wrong.
+/// the page is unchanged. So this needs no test of length, and has none to
+/// get wrong.
 fn break_after_option_tags(rendered: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(rendered);
     let mut out = String::with_capacity(text.len());
@@ -273,8 +273,8 @@ fn protect_option_names(rendered: &[u8]) -> Vec<u8> {
 
 /// The gutter that marks a block in the help files as verbatim.
 ///
-/// A line opening with it is text laid out on purpose, a command to be
-/// copied, a sample of output, a diagram whose columns line up, and is
+/// A line opening with it is text laid out on purpose (a command to be
+/// copied, a sample of output, a diagram whose columns line up) and is
 /// written to the page exactly as it stands. Everything else is prose, and
 /// prose is roff's to fill to the width it is read at.
 ///
@@ -506,7 +506,7 @@ fn preserve_aligned_blocks(rendered: &[u8]) -> Vec<u8> {
 /// Everything above them is generated from the Command that parses a command
 /// line, which is what keeps the page from describing options this build does
 /// not have. It is also why there is nowhere in it to say what belongs to the
-/// program rather than to one of its options, the environment read, the file
+/// program rather than to one of its options: the environment read, the files
 /// written, what to read next. GNU coreutils fills the same gap with a
 /// per-page man/prog.x merged by help2man; this is the same idea with one
 /// file.

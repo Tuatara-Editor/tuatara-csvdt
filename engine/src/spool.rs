@@ -32,11 +32,10 @@ pub(crate) const SPOOL_ATTEMPTS: u32 = 8;
 
 /// The name of the spool file for one attempt, which it holds only until it
 /// is removed just after creation: the process's id, so a name in use can be
-/// traced to the run using it, and 64 bits drawn from
-/// the standard library's per-process random hash keys. Without that part the
-/// names were the id and a count, which another account on the machine could
-/// work out and create ahead of the run, all eight of them, to make
-/// '--flexible=widest' fail.
+/// traced to the run using it, and 64 bits drawn from the standard library's
+/// per-process random hash keys. Without that part the names were the id and a
+/// count, which another account on the machine could work out and create ahead
+/// of the run, all eight of them, to make '--flexible=widest' fail.
 pub(crate) fn spool_name(attempt: u32) -> String {
     use std::hash::BuildHasher;
     let unpredictable = std::collections::hash_map::RandomState::new()

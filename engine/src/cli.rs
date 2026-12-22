@@ -346,7 +346,8 @@ pub(crate) fn repeated_column_error(option: &str, column: usize, because: &str) 
 }
 
 /// The range real UTC offsets occupy: -12:00 (Baker Island) to +14:00 (the
-/// Line Islands). No place has ever used anything outside it.
+/// Line Islands). No place uses anything outside it today. Some did before
+/// their dates were moved across the date line: Manila was at -15:56 until 1844.
 pub(crate) const MIN_TARGET_OFFSET_SECONDS: i32 = -12 * 3600;
 /// The highest of that range.
 pub(crate) const MAX_TARGET_OFFSET_SECONDS: i32 = 14 * 3600;
@@ -530,22 +531,19 @@ pub(crate) fn option_list(command: &clap::Command) -> String {
         }
 
         let range = arg.get_num_args().unwrap_or_else(|| 0.into());
-        let (value, separator, names) = if !range.takes_values() {
-            // A flag. Several of ours carry a value_name anyway, which would
-            // be misleading here, so it is dropped rather than reported.
-            ("none", "none", String::new())
-        } else {
-            (
-                if range.min_values() == 0 { "optional" } else { "required" },
+        let (value, separator) = match (range.takes_values(), range.min_values()) {
+            (false, _) => ("none", "none"),
+            (true, least) => (
+                if least == 0 { "optional" } else { "required" },
                 if arg.is_require_equals_set() { "equals" } else { "either" },
-                arg.get_value_names()
-                    .unwrap_or_default()
-                    .iter()
-                    .map(|name| name.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" "),
-            )
+            ),
         };
+        let names = arg.get_value_names()
+            .unwrap_or_default()
+            .iter()
+            .map(|name| name.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
 
         out.push_str(&format!(
             "{}\t{}\t{}\t{}\t{}\n",
@@ -749,10 +747,10 @@ const TRAILING_LONG: &str = concat!(trailing!(), include_str!("./help/documentat
 /// form adds. clap already appends "(see more with '--help')" to the help
 /// entry itself, which says where to look but not what is there.
 const MORE_HELP: &str = include_str!("./help/more_help.txt");
-/// The headings those three files open with. A man page wants them as
+/// The headings the trailing files open with. A man page wants them as
 /// sections rather than as capitalised lines inside one, and taking them
 /// from here rather than matching on shape keeps a heading from being
-/// invented out of ordinary prose, KNOWN LIMITS appears mid-sentence
+/// invented out of ordinary prose, for KNOWN LIMITS appears mid-sentence
 /// three times in the option help. A test renders the page and looks for
 /// each of these, so a file renamed without this list is a failure rather
 /// than a section quietly lost.
@@ -780,8 +778,8 @@ fn build_command() -> clap::Command {
         // is a table, and clap fills a table to the terminal: one sentence
         // beside a 36-column option spec ran a single line out to 211, which
         // is unreadable on a wide terminal and unreadable in a different way
-        // once a narrow one folds it. A ceiling, not a width, a terminal
-        // narrower than this still gets its own.
+        // once a narrow one folds it. This is a ceiling and not a width: a
+        // terminal narrower than this still gets its own.
         .max_term_width(80)
         .after_help(MORE_HELP)
         .after_long_help(TRAILING_LONG)
@@ -847,7 +845,6 @@ fn version() -> &'static str {
 fn input_args() -> Vec<clap::Arg> {
     vec![
         clap::Arg::new("input_file")
-            .action(clap::ArgAction::Set)
             // A path rather than text: a file name need not be UTF-8.
             // Not clap's own PathBuf parser, which refuses an empty
             // value with a message of its own before the clearer one
@@ -855,28 +852,21 @@ fn input_args() -> Vec<clap::Arg> {
             .value_parser(path_value())
             .value_name("FILE")
             .help(help_summary(FILE))
-            .long_help(FILE)
-            .num_args(1)
-            .required(false),
+            .long_help(FILE),
         clap::Arg::new("has_header")
             .action(clap::ArgAction::SetTrue)
-            .value_name("has-header")
             .help(help_summary(HAS_HEADER))
             .long_help(HAS_HEADER)
             .short('H')
-            .long("has-header")
-            .required(false),
+            .long("has-header"),
         clap::Arg::new("print_header")
             .action(clap::ArgAction::SetTrue)
-            .value_name("print-header")
             .help(help_summary(PRINT_HEADER))
             .long_help(PRINT_HEADER)
             .short('p')
             .long("print-header")
-            .required(false)
             .requires("has_header"),
         clap::Arg::new("flexible")
-            .action(clap::ArgAction::Set)
             .value_name("keep|fix|widest")
             .help(help_summary(FLEXIBLE))
             .long_help(FLEXIBLE)
@@ -889,16 +879,12 @@ fn input_args() -> Vec<clap::Arg> {
             .require_equals(true)
             .default_missing_value("keep")
             .ignore_case(true)
-            .value_parser(abbreviated_values(&FLEXIBLE_MODES))
-            .required(false),
+            .value_parser(abbreviated_values(&FLEXIBLE_MODES)),
         clap::Arg::new("lines")
-            .action(clap::ArgAction::Set)
             .value_name("ranges")
             .help(help_summary(LINES))
             .long_help(LINES)
-            .long("lines")
-            .num_args(1)
-            .required(false),
+            .long("lines"),
     ]
 }
 
@@ -907,105 +893,74 @@ fn input_args() -> Vec<clap::Arg> {
 fn conversion_args() -> Vec<clap::Arg> {
     vec![
         clap::Arg::new("position")
-            .action(clap::ArgAction::Set)
             .value_name("column,position")
             .help(help_summary(POSITION))
             .long_help(POSITION)
             .short('i')
             .long("insert")
-            .num_args(1)
             .allow_hyphen_values(true)
-            .required(false)
             .requires("actions_req"),
         clap::Arg::new("action_to_rfc3339")
-            .action(clap::ArgAction::Set)
             .value_name("num")
             .help(help_summary(RFC3339))
             .long_help(RFC3339)
             .short('r')
-            .long("rfc3339")
-            .num_args(1)
-            .required(false),
+            .long("rfc3339"),
         clap::Arg::new("action_to_utc")
-            .action(clap::ArgAction::Set)
             .value_name("num")
             .help(help_summary(UTC))
             .long_help(UTC)
             .short('u')
-            .long("utc")
-            .num_args(1)
-            .required(false),
+            .long("utc"),
         clap::Arg::new("action_to_local")
-            .action(clap::ArgAction::Set)
             .value_name("num[,zone]")
             .help(help_summary(LOCAL))
             .long_help(LOCAL)
             .short('l')
-            .long("local")
-            .num_args(1)
-            .required(false),
+            .long("local"),
         clap::Arg::new("action_offset")
-            .action(clap::ArgAction::Set)
             .value_name("column,offset")
             .help(help_summary(OFFSET))
             .long_help(OFFSET)
             .short('o')
-            .long("offset")
-            .num_args(1)
-            .required(false),
+            .long("offset"),
         clap::Arg::new("action_twelve_hour")
-            .action(clap::ArgAction::Set)
             .value_name("column,offset or zone[,offset or zone]")
             .help(help_summary(TWELVE_HOUR))
             .long_help(TWELVE_HOUR)
             .short('t')
-            .long("twelve-hour")
-            .num_args(1)
-            .required(false),
+            .long("twelve-hour"),
         clap::Arg::new("action_split")
-            .action(clap::ArgAction::Set)
             .value_name("num")
             .help(help_summary(SPLIT))
             .long_help(SPLIT)
             .short('s')
-            .long("split")
-            .num_args(1)
-            .required(false),
+            .long("split"),
         clap::Arg::new("action_duration")
-            .action(clap::ArgAction::Set)
             .value_name("num[,num]")
             .help(help_summary(DURATION))
             .long_help(DURATION)
             .short('d')
-            .long("duration")
-            .num_args(1)
-            .required(false),
+            .long("duration"),
         clap::Arg::new("date_order")
-            .action(clap::ArgAction::Set)
             .value_name("ymd|mdy|dmy")
             .help(help_summary(DATE_ORDER))
             .long_help(DATE_ORDER)
             .long("date-order")
-            .num_args(1)
             .ignore_case(true)
             .value_parser(abbreviated_values(&DATE_ORDERS))
-            .required(false)
             .requires("action_twelve_hour"),
         clap::Arg::new("century")
-            .action(clap::ArgAction::Set)
             .value_name("year")
             .help(help_summary(CENTURY))
             .long_help(CENTURY)
             .long("century")
-            .num_args(1)
-            .required(false)
             .requires("action_twelve_hour"),
         clap::Arg::new("round_seconds")
             .action(clap::ArgAction::SetTrue)
             .help(help_summary(ROUND_SECONDS))
             .long_help(ROUND_SECONDS)
             .long("round-seconds")
-            .required(false)
             .requires("action_duration"),
     ]
 }
@@ -1014,22 +969,16 @@ fn conversion_args() -> Vec<clap::Arg> {
 fn column_args() -> Vec<clap::Arg> {
     vec![
         clap::Arg::new("action_remove")
-            .action(clap::ArgAction::Set)
             .value_name("num[,num...]")
             .help(help_summary(REMOVE))
             .long_help(REMOVE)
-            .long("remove")
-            .num_args(1)
-            .required(false),
+            .long("remove"),
         clap::Arg::new("action_arrange")
-            .action(clap::ArgAction::Set)
             .value_name("num[,num...]")
             .help(help_summary(ARRANGE))
             .long_help(ARRANGE)
             .short('a')
-            .long("arrange")
-            .num_args(1)
-            .required(false),
+            .long("arrange"),
     ]
 }
 
@@ -1072,7 +1021,6 @@ fn action_groups() -> Vec<clap::ArgGroup> {
 fn format_args() -> Vec<clap::Arg> {
     vec![
         clap::Arg::new("trim")
-            .action(clap::ArgAction::Set)
             .value_name("trim")
             .help(help_summary(TRIM))
             // Trimmed, because clap writes "\n\n[default: ...]" after a
@@ -1084,64 +1032,45 @@ fn format_args() -> Vec<clap::Arg> {
             // own text. An option that gains a default wants this too.
             .long_help(TRIM.trim_end())
             .long("trim")
-            .num_args(1)
-            .required(false)
             .ignore_case(true)
             .default_value("none")
             .value_parser(abbreviated_values(&TRIMS)),
         clap::Arg::new("read_delimiter")
-            .action(clap::ArgAction::Set)
             .value_name("char")
             .help(help_summary(READ_DELIMITER))
             .long_help(READ_DELIMITER)
-            .long("read-delimiter")
-            .num_args(1)
-            .required(false),
+            .long("read-delimiter"),
         clap::Arg::new("single_quotes")
             .action(clap::ArgAction::SetTrue)
-            .value_name("single-quote")
             .help(help_summary(SINGLE_QUOTES))
             .long_help(SINGLE_QUOTES)
-            .long("single-quote")
-            .required(false),
+            .long("single-quote"),
         clap::Arg::new("comment")
-            .action(clap::ArgAction::Set)
             .value_name("char")
             .help(help_summary(COMMENT))
             .long_help(COMMENT)
-            .long("comment")
-            .num_args(1)
-            .required(false),
+            .long("comment"),
         clap::Arg::new("fill_log")
-            .action(clap::ArgAction::Set)
             .value_parser(path_value())
             .value_name("file")
             .help(help_summary(FILL_LOG))
             .long_help(FILL_LOG)
             .long("fill-log")
-            .num_args(1)
             // Refused without a filling mode rather than writing a log of
             // nothing: an empty log reads as a clean file, which is the
             // one conclusion it must never invite.
-            .requires("flexible")
-            .required(false),
+            .requires("flexible"),
         clap::Arg::new("print_delimiter")
-            .action(clap::ArgAction::Set)
             .value_name("char")
             .help(help_summary(PRINT_DELIMITER))
             .long_help(PRINT_DELIMITER)
-            .long("print-delimiter")
-            .num_args(1)
-            .required(false),
+            .long("print-delimiter"),
         clap::Arg::new("quotes")
-            .action(clap::ArgAction::Set)
             .value_name("quoting")
             .help(help_summary(QUOTES))
             // Trimmed for the reason given at --trim above.
             .long_help(QUOTES.trim_end())
             .long("quote")
-            .num_args(1)
-            .required(false)
             .ignore_case(true)
             .default_value("necessary")
             .value_parser(abbreviated_values(&QUOTINGS)),
@@ -1157,13 +1086,12 @@ fn question_args() -> Vec<clap::Arg> {
             .help(help_summary(PEEK))
             .long_help(PEEK)
             .long("peek")
-            .required(false)
             // Not exclusive, unlike --list-options and --generate-man:
             // this one reads the input, and has to read it the way a run
             // would or the columns it numbers are not the ones a run
             // sees. So the options that decide what a record *is* are
-            // welcome, and the ones that write are refused, there is
-            // no CSV here for them to act on.
+            // welcome, and the ones that write are refused, as there
+            // is no CSV here for them to act on.
             // The actions are named one by one rather than as their
             // group, so clap names the one given in its message rather
             // than listing all nine.
@@ -1192,7 +1120,6 @@ fn question_args() -> Vec<clap::Arg> {
             .help(help_summary(LIST_OPTIONS))
             .long_help(LIST_OPTIONS)
             .long("list-options")
-            .required(false)
             // A question about the program rather than part of a run, so
             // like --help and --version it stands alone.
             .exclusive(true),
@@ -1201,7 +1128,6 @@ fn question_args() -> Vec<clap::Arg> {
             .help(help_summary(GENERATE_MAN))
             .long_help(GENERATE_MAN)
             .long("generate-man")
-            .required(false)
             // Another question about the program rather than a run.
             .exclusive(true),
     ]
@@ -1407,7 +1333,7 @@ fn flags_from(matches: &clap::ArgMatches) -> Result<ArgumentFlags, Box<dyn Error
         }
         // Sorted copy so deciding "was this column listed?" while walking a row
         // is a binary search rather than a scan of the whole list. The list
-        // itself keeps the order given, that order *is* the output order.
+        // itself keeps the order given, which *is* the output order.
         let mut listed = columns.clone();
         listed.sort_unstable();
         args.action = Action::Arrange { order: columns, listed };

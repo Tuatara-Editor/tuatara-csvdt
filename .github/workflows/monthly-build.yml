@@ -192,8 +192,7 @@ jobs:
       # a pinned version and the database is fetched afresh by every run.
       - name: Audit the dependency set
         if: steps.id.outputs.build == 'true'
-        run: $GITHUB_WORKSPACE/ci/.github/scripts/audit.sh
-
+        run: '"$GITHUB_WORKSPACE/ci/.github/scripts/audit.sh"'
 
   build:
     name: ${{ matrix.target }}
@@ -280,7 +279,7 @@ jobs:
       # Every target's compiler, not just Linux's: the runner images update
       # independently, so a new Rust on macOS alone used to leave the
       # fingerprint unchanged and the rebuilt binaries discarded, while
-      # BUILD-INFO named a compiler that had built only one of the four.
+      # BUILD-INFO named a compiler that had built only one of the five.
       - name: Record toolchain
         shell: bash
         run: |
@@ -556,31 +555,23 @@ jobs:
       # The licences of the crates compiled into each binary, and of the
       # standard library, from the notice each leg's toolchain carried. MIT,
       # Apache-2.0 and the rest require their notice to travel with the
-      # binary, and a release carries nothing else of them. The crates differ by target
-      # (libc is Unix only, the windows-* ones are Windows only), so the text
-      # is made per target from the lock the legs built with, and one file is
-      # published when every target gives the same text, one per target when
-      # not. cargo needs no toolchain for another target to list its crates,
-      # only to download their sources. A crate with no licence file for a
-      # licence it claims stops the run here, before anything is published.
+      # binary, and a release carries nothing else of them. The crates differ
+      # by target (libc is Unix only, the windows-* ones are Windows only), so
+      # the text is made and published per target, from the lock the legs
+      # built with. cargo needs no toolchain for another target to list its
+      # crates, only to download their sources. A crate with no licence file
+      # for a licence it claims stops the run here, before anything is
+      # published.
       - name: Third-party licence texts
         run: |
           cp release/Cargo.lock Cargo.lock
-          mkdir licences
           for dir in downloaded/csvdt-*/; do
             target=$(basename "$dir")
             target="${target#csvdt-}"
             python3 "$GITHUB_WORKSPACE/ci/.github/scripts/third-party-licences.py" \
-              "$target" "licences/$target.txt" \
+              "$target" "release/THIRD-PARTY-LICENSES-$target.txt" \
               --rust-std "$dir/rust-std-$target"
           done
-          if [ "$(sha256sum licences/*.txt | cut -d' ' -f1 | sort -u | wc -l)" -eq 1 ]; then
-            cp "$(ls licences/*.txt | head -1)" release/THIRD-PARTY-LICENSES.txt
-          else
-            for file in licences/*.txt; do
-              cp "$file" "release/THIRD-PARTY-LICENSES-$(basename "$file")"
-            done
-          fi
           ls -l release
 
       - name: Read version and bundled tzdata
@@ -672,9 +663,9 @@ jobs:
       # After BUILD-INFO exists, and covering everything but itself. The
       # release notes tell people to verify a download against this file, so it
       # hashes VERSION, Cargo.lock and BUILD-INFO as well as the binaries and
-      # the packages:
-      # the "am I up to date" and provenance flows all read those, and
-      # `sha256sum -c` would otherwise have nothing to say about them.
+      # the packages: the "am I up to date" and provenance flows all read
+      # those, and `sha256sum -c` would otherwise have nothing to say about
+      # them.
       - name: Checksums
         run: |
           cd release
@@ -687,13 +678,20 @@ jobs:
         env:
           FINGERPRINT_FP: ${{ steps.fingerprint.outputs.fp }}
           GH_TOKEN: ${{ github.token }}
+          CI_SCRIPTS: ${{ github.workspace }}/ci/.github/scripts
         run: |
           # BUILD-INFO on the rolling release describes the last build that was
-          # actually published, so it is the thing to compare against.
-          if gh release download release -p BUILD-INFO -O previous-BUILD-INFO 2>/dev/null; then
-            prev=$(sha256sum previous-BUILD-INFO | cut -d' ' -f1)
-          else
-            prev="none"
+          # actually published, so it is the thing to compare against. A
+          # release that is not there, or holds none, is "none"; a question
+          # GitHub did not answer stops the run.
+          prev="none"
+          state=$("$CI_SCRIPTS/release-state.sh" release)
+          if [ "$state" != none ]; then
+            have=$(gh release view release --json assets --jq '.assets[].name')
+            if grep -qxF BUILD-INFO <<<"$have"; then
+              gh release download release -p BUILD-INFO -O previous-BUILD-INFO
+              prev=$(sha256sum previous-BUILD-INFO | cut -d' ' -f1)
+            fi
           fi
           echo "previous=$prev" >> "$GITHUB_OUTPUT"
           if [ "$prev" = "${FINGERPRINT_FP}" ]; then
@@ -708,6 +706,35 @@ jobs:
             fi
           fi
 
+      # Version, build and time zone database in one token, because that is
+      # what somebody writing up a result has to be able to quote. The version
+      # alone does not identify a binary (two builds of one tag can carry
+      # different zone rules) and neither does the commit, for the same
+      # reason. This names all three.
+      #
+      # The entry is permanent: its tag names the commit and the time zone
+      # database, but not the compiler, so a rerun after a Rust release can
+      # still land on a tag that exists. An entry of the same build gives this
+      # run its files, and one of a different build stops it, since only a
+      # person can say which of the two should keep the name. Asked before
+      # anything is published, so that the archive entry, the rolling release
+      # and the version's own release all serve the same binaries when a run
+      # that died between them is run again.
+      - name: Take the files of this build's archive entry
+        id: archive
+        env:
+          META_METADATA: ${{ needs.meta.outputs.metadata }}
+          VERSION_BASE: ${{ steps.version.outputs.base }}
+          VERSION_TZDATA: ${{ steps.version.outputs.tzdata }}
+          GH_TOKEN: ${{ github.token }}
+          CI_SCRIPTS: ${{ github.workspace }}/ci/.github/scripts
+        run: |
+          tag="${VERSION_BASE}-${META_METADATA}-tzdata${VERSION_TZDATA}"
+          entry=$("$CI_SCRIPTS/published-build.sh" "$tag" release)
+          echo "archive entry $tag: $entry"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "entry=$entry" >> "$GITHUB_OUTPUT"
+
       # Publishing is the archive entry plus the rolling pointer, and both
       # are about the same build, so they go up together or not at all.
       #
@@ -720,13 +747,12 @@ jobs:
       - name: Publish
         if: steps.changed.outputs.changed == 'true'
         env:
-          FINGERPRINT_FP: ${{ steps.fingerprint.outputs.fp }}
+          ARCHIVE_ENTRY: ${{ steps.archive.outputs.entry }}
+          ARCHIVE_TAG: ${{ steps.archive.outputs.tag }}
           META_BUILT: ${{ needs.meta.outputs.built }}
-          META_METADATA: ${{ needs.meta.outputs.metadata }}
           META_REF: ${{ needs.meta.outputs.ref }}
           META_SHA: ${{ needs.meta.outputs.sha }}
           REPOSITORY: ${{ github.repository }}
-          VERSION_BASE: ${{ steps.version.outputs.base }}
           VERSION_CSVDT: ${{ steps.version.outputs.csvdt }}
           VERSION_TZDATA: ${{ steps.version.outputs.tzdata }}
           GH_TOKEN: ${{ github.token }}
@@ -749,13 +775,7 @@ jobs:
           # `gh release upload release release/BUILD-INFO` reads as neither.
           tag=release
 
-          # Version, build and time zone database in one token, because that
-          # is what somebody writing up a result has to be able to quote.
-          # The version alone does not identify a binary (two builds of one
-          # tag can carry different zone rules) and neither does the commit,
-          # for the same reason. This names all three.
-          archive_tag="${VERSION_BASE}-${META_METADATA}-tzdata${VERSION_TZDATA}"
-          echo "archive entry: $archive_tag"
+          archive_tag="${ARCHIVE_TAG}"
 
           # The packages by the names the packages job gave them, so the
           # notes cannot name a file that is not there: one row per system,
@@ -784,21 +804,25 @@ jobs:
           | \`csvdt-x86_64-pc-windows-msvc.exe\` | Windows x86-64 |
           ${package_rows}
 
-          The packages hold the Linux binary above as \`/usr/bin/csvdt\`, with its manual page and the licence texts, so \`man csvdt\` works once one is installed. Each is checked against \`SHA256SUMS\` first and installed with its system's own tool:
+          The packages hold the Linux binary above as \`/usr/bin/csvdt\`, with its manual page and the licence texts, so \`man csvdt\` works once one is installed. Check a download against \`SHA256SUMS\` before it is used:
 
           \`\`\`
           sha256sum -c SHA256SUMS --ignore-missing
+          \`\`\`
+
+          A package is installed with its system's own tool:
+
+          \`\`\`
           sudo dnf install ./${rpm}         # Fedora
           sudo apt install ./${deb}         # Ubuntu, Debian
           sudo pacman -U ${arch}            # Arch
           \`\`\`
 
-          \`THIRD-PARTY-LICENSES.txt\` holds the licence texts of the crates and the Rust standard library compiled into the binaries, and of musl, the C library of the static Linux ones, as the licences require (one \`THIRD-PARTY-LICENSES-<target>.txt\` per platform when the platforms use different crates or standard library notices). Keep it with the binary if you pass the binary on.
+          \`THIRD-PARTY-LICENSES-<target>.txt\`, one for each platform, holds the licence texts of the crates and the Rust standard library compiled into its binary, and of musl, the C library of the static Linux ones, as the licences require. Keep it with the binary if you pass the binary on.
 
-          Verify a download against \`SHA256SUMS\` before use, then install it under the name it is invoked by. The assets carry a target triple because this page holds every platform, but the command is \`csvdt\` -- what the documentation and the Tuatara package call it:
+          A binary is installed under the name it is invoked by. The assets carry a target triple because this page holds every platform, but the command is \`csvdt\` -- what the documentation and the Tuatara package call it:
 
           \`\`\`
-          sha256sum -c SHA256SUMS --ignore-missing
           mkdir -p ~/.local/bin
           mv csvdt-x86_64-unknown-linux-musl ~/.local/bin/csvdt
           chmod +x ~/.local/bin/csvdt
@@ -840,30 +864,22 @@ jobs:
           #    so it never takes the "Latest" designation, which belongs to
           #    the newest version release.
           #
-          #    Permanent means permanent: the tag names the commit and the time
-          #    zone database, but not the compiler, so a rerun after a Rust
-          #    release can still land on a tag that exists. BUILD-INFO goes up
-          #    last (replace-assets.sh), so an entry holding it is complete:
-          #    one of the same build is left as it is, and one of a different
-          #    build is refused, since only a person can say which of the two
-          #    should keep the name. An entry without it is a run that died
-          #    partway, whose files may be another compilation of the same
-          #    inputs (Rust output is not the same byte for byte), so its whole
-          #    set is replaced by this run's rather than added to.
-          if gh release view "$archive_tag" >/dev/null 2>&1; then
-            have=$(gh release view "$archive_tag" --json assets --jq '.assets[].name')
-            if grep -qxF BUILD-INFO <<<"$have"; then
-              gh release download "$archive_tag" -p BUILD-INFO -D archived
-              published_fp=$(sha256sum archived/BUILD-INFO | cut -d' ' -f1)
-              rm -rf archived
-              if [ "$published_fp" != "${FINGERPRINT_FP}" ]; then
-                echo "::error::${archive_tag} already exists and describes a different build: same commit and same tzdata, different compiler. Its binaries are what someone citing that tag expects, so they are left untouched. Delete the tag deliberately if it must be replaced."
-                exit 1
-              fi
-              echo "  ${archive_tag} already holds this build"
-            else
-              "$CI_SCRIPTS/replace-assets.sh" --publish "$archive_tag" release
+          #    BUILD-INFO goes up last (replace-assets.sh), so an entry
+          #    holding it is complete and is left as it is, but for being
+          #    published when the run that filled it died before that. An entry
+          #    without it is a run that died partway, whose files may be
+          #    another compilation of the same inputs (Rust output is not the
+          #    same byte for byte), so its whole set is replaced by this run's
+          #    rather than added to.
+          if [ "$ARCHIVE_ENTRY" = complete ]; then
+            echo "  ${archive_tag} already holds this build"
+            state=$("$CI_SCRIPTS/release-state.sh" "$archive_tag")
+            if [ "$state" = draft ]; then
+              gh release edit "$archive_tag" --draft=false --latest=false >/dev/null
+              echo "  published ${archive_tag}"
             fi
+          elif [ "$ARCHIVE_ENTRY" = partial ]; then
+            "$CI_SCRIPTS/replace-assets.sh" --publish "$archive_tag" release
           else
             # The tag with git first, then the release onto the existing
             # tag, rather than letting the create write the tag itself:
@@ -895,7 +911,7 @@ jobs:
           #    actually built, and no asset from an earlier run lingering if a
           #    target is added or removed, but the two steps are not one
           #    operation: anything failing between them (a blip, a rate limit,
-          #    one upload of four) would leave no rolling release at all. Every
+          #    one upload of many) would leave no rolling release at all. Every
           #    download URL the README calls safe to script against would then
           #    answer 404 until the next monthly run, up to a month later, and
           #    nothing would be watching. Even when it worked there would be a
@@ -927,7 +943,8 @@ jobs:
           # one is removed, so the release is never short of a file the
           # previous build served.
           title="csvdt ${VERSION_CSVDT} - tzdata ${VERSION_TZDATA} (current build, ${built})"
-          if ! gh release view "$tag" >/dev/null 2>&1; then
+          state=$("$CI_SCRIPTS/release-state.sh" "$tag")
+          if [ "$state" = none ]; then
             gh release create "$tag" --draft --verify-tag --title "$title" --notes "$rolling_notes" \
               --latest=false
           fi
@@ -966,16 +983,17 @@ jobs:
           CI_SCRIPTS: ${{ github.workspace }}/ci/.github/scripts
         run: |
           tag="${REF_NAME}"
-          if ! gh release view "$tag" >/dev/null 2>&1; then
+          state=$("$CI_SCRIPTS/release-state.sh" "$tag")
+          if [ "$state" = none ]; then
             gh release create "$tag" --draft --verify-tag \
               --title "csvdt $tag" \
               --notes "See engine/CHANGELOG.md for what changed in $tag."
+            state=draft
           fi
           have=$(gh release view "$tag" --json assets --jq '.assets[].name')
-          draft=$(gh release view "$tag" --json isDraft --jq .isDraft)
           if grep -qxF BUILD-INFO <<<"$have"; then
             echo "  $tag already holds the files it was published with; left as they are"
-          elif [ "$draft" = true ]; then
+          elif [ "$state" = draft ]; then
             "$CI_SCRIPTS/replace-assets.sh" "$tag" release
           elif [ -z "$(comm -12 <(sort <<<"$have") <(cd release && ls | sort))" ]; then
             "$CI_SCRIPTS/replace-assets.sh" "$tag" release
@@ -989,7 +1007,7 @@ jobs:
           # turns its release into a draft and re-pushing the tag does not
           # turn it back, and a draft cannot hold the Latest designation and
           # is not what releases/latest/download resolves to.
-          if [ "$draft" = true ]; then
+          if [ "$state" = draft ]; then
             gh release edit "$tag" --draft=false >/dev/null
             echo "  published $tag"
           fi
@@ -1017,7 +1035,8 @@ jobs:
         # release is already serving. Missing assets are a job for a full
         # republish: re-run this workflow.
         run: |
-          if ! gh release view release >/dev/null 2>&1; then
+          state=$("$CI_SCRIPTS/release-state.sh" release)
+          if [ "$state" = none ]; then
             echo "::error::No 'release' release exists to verify."
             exit 1
           fi
@@ -1067,6 +1086,13 @@ jobs:
           if [ -z "$newest" ]; then
             echo "::error::No published release exists for ${ref}, though the tag does. A release whose tag was deleted and re-pushed comes back as a draft, which accepts uploads and holds no designation; check the releases page for a draft and publish it."
             exit 1
+          fi
+
+          # The version built may be older than another that is out. Newer than
+          # every one, its own release is missing or still a draft, and the
+          # designation goes to an earlier version.
+          if [ "$newest" != "$ref" ] && [ "$(printf '%s\n' "$newest" "$ref" | sort -V | tail -n1)" = "$ref" ]; then
+            echo "::warning::${ref} was built, but the newest published release is ${newest}: the release ${ref} is missing or still a draft, so ${newest} is called the latest."
           fi
 
           gh release edit "$newest" --latest >/dev/null

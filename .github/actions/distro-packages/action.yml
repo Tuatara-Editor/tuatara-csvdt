@@ -11,9 +11,8 @@
 # images change only when this file does: move it to a newer commit of
 # Tuatara's main when Tuatara moves its images, by hand, in a change of its
 # own here (git ls-remote https://github.com/Tuatara-Editor/tuatara main).
-# Podman refuses to
-# start (Tuatara's own_environment_p) when HOME or the XDG directories are not
-# the account's own, so nothing here sets them.
+# Podman refuses to start (Tuatara's own_environment_p) when HOME or the XDG
+# directories are not the account's own, so nothing here sets them.
 name: Distro packages
 description: Make and check csvdt's Fedora, Ubuntu and Arch packages of a built binary.
 inputs:

@@ -318,6 +318,28 @@ fn an_unwritable_fill_log_is_reported_before_the_input_is_spooled() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A log of an earlier run is left as it was when the input cannot be opened:
+/// it was created, and so emptied, before the input was looked for.
+#[test]
+fn an_input_that_cannot_be_opened_leaves_an_earlier_fill_log_alone() {
+    let dir = scratch_dir("an_input_that_cannot_be_opened_leaves_an_earlier_fill_log_alone");
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("old.log");
+    for mode in ["-f=fix", "-f=widest"] {
+        std::fs::write(&log, "the last run's\n").unwrap();
+        csvdt()
+            .args([mode, "--fill-log"])
+            .arg(&log)
+            .arg(dir.join("nofile.csv"))
+            .assert()
+            .failure()
+            .code(1)
+            .stderr(predicate::str::contains("cannot read"));
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "the last run's\n", "{mode}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// A fifo as the --fill-log destination is written to like any file. The
 /// check that the log is neither the input nor the output opened it to read,
 /// and a fifo opened to read waits for a writer: csvdt, which was waiting.
@@ -5509,6 +5531,78 @@ fn peek_keeps_a_field_that_holds_a_newline_on_one_line() {
         .assert()
         .success()
         .stdout("0     1\na     b\nx\\ny  p\\tq\n");
+}
+
+#[test]
+fn a_refused_input_leaves_an_earlier_fill_log_alone() {
+    // An input refused before any row is logged is a run that did nothing:
+    // UTF-16, a first record that is not UTF-8, an input that is empty of
+    // records under widest. The log of the run before stays as it was.
+    let dir = scratch_dir("a_refused_input_leaves_an_earlier_fill_log_alone");
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("fill.log");
+    let earlier = "line,record,fields,width,delta,status\n3,2,1,2,-1,padded\n";
+    for (name, bytes) in [("utf16.csv", b"\xff\xfea\x00,\x00b\x00\n\x00".to_vec()),
+                          ("latin1.csv", b"a,b\nZ\xfcrich,1\n".to_vec())] {
+        std::fs::write(&log, earlier).unwrap();
+        let input = dir.join(name);
+        std::fs::write(&input, bytes).unwrap();
+        csvdt()
+            .args(["-f=widest", "--fill-log"])
+            .arg(&log)
+            .arg(&input)
+            .assert()
+            .failure();
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), earlier, "{name}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_run_that_ends_well_replaces_an_earlier_fill_log() {
+    // Replaced, not added to, and also when this run has no row to log.
+    let dir = scratch_dir("a_run_that_ends_well_replaces_an_earlier_fill_log");
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("fill.log");
+    std::fs::write(&log, "line,record,fields,width,delta,status\n3,2,1,2,-1,padded\n".repeat(50)).unwrap();
+    csvdt()
+        .args(["-f=widest", "--fill-log"])
+        .arg(&log)
+        .write_stdin("a,b\n1,2\n")
+        .assert()
+        .success();
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "line,record,fields,width,delta,status\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn peek_shows_a_field_longer_than_a_format_width() {
+    // Rust's padding takes a width of 65,535 at most and panics on a wider
+    // one. An unclosed quote, which --peek is there to find, makes a field of
+    // the rest of the file, which is shown cut, with how much more it holds.
+    let long = "x".repeat(70_000);
+    let shown = format!("{}[69800 more characters]", "x".repeat(200));
+    csvdt()
+        .args(["-H", "-p", "--peek"])
+        .write_stdin(format!("a,b,c\n1,{long},2\n"))
+        .assert()
+        .success()
+        .stdout(format!("0  1{pad}  2\na  b{pad}  c\n1  {shown}  2\n", pad = " ".repeat(shown.len() - 1)));
+}
+
+#[test]
+fn peek_cuts_a_field_at_its_stated_length_and_no_sooner() {
+    // At the length, a field is shown whole; one character more and the rest
+    // is counted, escapes and wide characters counted as one each.
+    let whole = "\u{e9}".repeat(199) + "\t";
+    let over = "\u{e9}".repeat(200) + "\u{e9}\t";
+    csvdt()
+        .args(["--peek"])
+        .write_stdin(format!("\"{whole}\",\"{over}\"\n"))
+        .assert()
+        .success()
+        .stdout(format!("0{}1\n{}\\t  {}[2 more characters]\n", " ".repeat(202), "\u{e9}".repeat(199),
+                        "\u{e9}".repeat(200)));
 }
 
 #[test]

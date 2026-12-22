@@ -71,9 +71,9 @@ current zone rules are.
 Linux is the intended platform. It is what csvdt is developed and packaged
 on, what every differential check runs against before a release, and where any
 behaviour described here is expected to hold. macOS and Windows are supported
-on a best-effort basis: they are built and tested on every commit, and a
-report about either is worth making, but they get less of everything,
-attention, coverage, and platform-specific work. Where a behaviour cannot be
+on a best-effort basis: they are built and tested with every change to the
+program, and a report about either is worth making, but they get less of
+everything: attention, coverage, and platform-specific work. Where a behaviour cannot be
 had on one of them, that is written down rather than left to be discovered.
 
 | platform | file |
@@ -86,8 +86,8 @@ had on one of them, that is written down rather than left to be discovered.
 
 Those names carry a target triple because one release page holds every
 platform. **The installed command is `csvdt`**: every example below calls it
-that, as do the front ends, which look up `csvdt` on `PATH` by default. So rename it on the way in, after checking it, since
-`SHA256SUMS` lists the assets under their published names:
+that, as do the front ends, which look up `csvdt` on `PATH` by default. So
+rename it on the way in, after checking it, since `SHA256SUMS` lists the assets under their published names:
 
 ```bash
 base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
@@ -114,10 +114,9 @@ put it in a directory on `PATH`.
 
 The binaries contain third-party crates and the Rust standard library, and the
 static Linux ones the musl C library, whose licences require their notice to
-go with the binary. Their texts are in `THIRD-PARTY-LICENSES.txt` on the same
-release page (one `THIRD-PARTY-LICENSES-<target>.txt` per platform when the
-platforms use different crates or standard library notices, named by the same
-target triple as the binary). Keep the file with the binary if you pass the
+go with the binary. Their texts are on the same release page in
+`THIRD-PARTY-LICENSES-<target>.txt`, one for each platform, named by the same
+target triple as the binary. Keep the file with the binary if you pass the
 binary on.
 
 ### The manual page, from any install
@@ -140,7 +139,7 @@ Worth it for two reasons beyond having the page at all. It is rendered by the
 binary that answers your commands, from the same definitions that parse them,
 so it cannot describe an option this build lacks or miss one it has. A page
 obtained separately can drift from its binary; this one cannot. And it is the
-whole help laid out for reading: `--help` runs to about 100 columns and never
+whole help laid out for reading: `--help` is set at one width and never
 rewraps, where the page adapts to the terminal and arrives in a pager, so
 `KNOWN LIMITS` or `EXIT STATUS` is a `/` away rather than a scroll.
 
@@ -152,16 +151,16 @@ already called `csvdt`, so none of the renaming above applies.
 ## How much help you want
 
 `-h` is the summary: the introduction, then one sentence for each option and
-the shape of the value it takes. It fits on a screen, which is the point,
-it answers "which flag, and does the column come before or after the mode".
+the shape of the value it takes. It answers "which flag, and does the column
+come before or after the mode".
 
 `--help` is the whole of it: every option in full, worked examples, the
 timestamp formats read and written, the known limits, and the exit statuses.
-Some nine hundred lines, so pipe it to a pager or grep it.
+It is long, so pipe it to a pager or grep it.
 
 The manual page is `--help` laid out for reading, plus the sections neither
-form of help can carry, the environment csvdt reads, the one file it writes,
-and what to reach for when csvdt is the wrong tool. Two lines to install it,
+form of help can carry: the environment csvdt reads, the files it writes, and
+what to reach for when csvdt is the wrong tool. Two lines to install it,
 [above](#the-manual-page-from-any-install).
 
 The summaries in `-h` are not a second set of descriptions. Each is the
@@ -453,7 +452,7 @@ been dealt with. `--help` covers this and the rest.
 ## Input encoding
 
 Fields are read as text, so the input must be UTF-8. A byte-order mark is
-stripped if present. That covers modern Windows output, PowerShell 7's
+stripped if present. That covers modern Windows output: PowerShell 7's
 `Export-Csv` and Excel's "CSV UTF-8" both write UTF-8.
 
 Anything else is refused rather than guessed at:
@@ -756,8 +755,7 @@ value (`none`/`required`/`optional`), whether that value must be attached with
 `=` (`equals`/`either`), and the placeholder `--help` shows. Every line carries
 all five, so a field is empty rather than absent: a flag has no short form or
 no placeholder to report. Lines starting with `#` are comments, the first naming
-the format version. The list is generated
-from the option definitions themselves, so it cannot fall behind them: a test
+the format version. The list is generated from the option definitions themselves, so it cannot fall behind them: a test
 compares it against `--help` to prove that.
 
 The `separator` field is the part `--help` can't express machine-readably:
@@ -796,10 +794,10 @@ must be UTF-8; columns are addressed by position rather than by header name; a
 conversion whose result falls outside RFC3339 (a year beyond `0001`–`9999`, or
 an offset that is not a whole number of minutes) writes `parse_err` rather than
 a value nothing can read back; `-l/--local` uses the time zone data compiled
-into the binary, where the deprecated single-word names (`EET`, `WET`, `CET`,
-`MET`, `EST5EDT`) are links carrying their geographic zone's full history; an
-older release defined them as rules with no history, so name the geographic zone
-where a result has to be reproduced; `-o/--offset` accepts only offsets a real
+into the binary, where the deprecated names `EET`, `WET`, `CET` and `MET` are
+links carrying their geographic zone's full history, while `EST5EDT` and its
+like are rules with no history; other releases have defined these names the
+other way, so name the geographic zone where a result has to be reproduced; `-o/--offset` accepts only offsets a real
 place uses; `-t/--twelve-hour` reads every row in one date order
 (`--date-order`), a two-digit year only in the hundred `--century` names, and on
 the one offset or zone named; `-d/--duration` with one column trusts the row
@@ -938,9 +936,9 @@ The prebuilt binaries also contain third-party crates and the Rust standard
 library under their own licences (MIT, Apache-2.0, Unlicense, Boost and others),
 and the static Linux ones musl (MIT). Their texts, with the standard library's
 notice from the toolchain that built each binary, are published with the
-binaries as `THIRD-PARTY-LICENSES.txt`, or one file per platform; see [Prebuilt
+binaries as `THIRD-PARTY-LICENSES-<target>.txt`; see [Prebuilt
 binary](#prebuilt-binary-any-linux-macos-windows). The packages install the
-same file in `/usr/share/licenses/csvdt/`. The file is made by
+one of their platform in `/usr/share/licenses/csvdt/`. It is made by
 [`.github/scripts/third-party-licences.py`](../.github/scripts/third-party-licences.py)
 at the top of the repository, from the locked dependency set. To get it for a
 target yourself, run

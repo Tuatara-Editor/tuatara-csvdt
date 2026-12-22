@@ -5,8 +5,14 @@ use crate::cli::*;
 use crate::note;
 use crate::input::{locate_csv_error, Lines};
 
+/// The most characters of a field --peek shows. An unclosed quote makes a
+/// field of the rest of the file, which shown whole is a table nobody can
+/// read and, padded in every row, three times the file in memory.
+pub(crate) const PEEK_FIELD_CHARACTERS: usize = 200;
+
 /// A field as --peek shows it: one line, however many the file gave it,
-/// with nothing in it the terminal would act on.
+/// with nothing in it the terminal would act on, and at most
+/// PEEK_FIELD_CHARACTERS of it, the rest counted as "[N more characters]".
 ///
 /// A quoted field may hold a newline, a carriage return or a tab, and each
 /// would put the table's own rows and columns somewhere they do not belong,
@@ -15,7 +21,11 @@ use crate::input::{locate_csv_error, Lines};
 /// is shown as two, which is what the field holds as far as a column number
 /// is concerned.
 pub(crate) fn peek_field(field: &str) -> String {
-    crate::shown::escaped(field, true).into_owned()
+    match field.char_indices().nth(PEEK_FIELD_CHARACTERS) {
+        None => crate::shown::escaped(field, true).into_owned(),
+        Some((end, _)) => format!("{}[{} more characters]", crate::shown::escaped(&field[..end], true),
+                                  field[end..].chars().count()),
+    }
 }
 
 /// Numbers the columns above the rows, padded so each number sits over its
@@ -32,8 +42,7 @@ pub(crate) fn peek_table(rows: &[Vec<String>]) -> String {
     let shown: Vec<&Vec<String>> = std::iter::once(&numbers)
         .chain(rows.iter())
         .collect();
-    // How wide each column has to be to hold everything in it. Rust's own
-    // padding counts characters, which is the rule the help states.
+    // How wide each column has to be to hold everything in it.
     let held: Vec<usize> = (0..width)
         .map(|column| shown.iter()
              .filter_map(|row| row.get(column))
@@ -47,7 +56,10 @@ pub(crate) fn peek_table(rows: &[Vec<String>]) -> String {
         let mut line = String::new();
         for (column, wanted) in held.iter().enumerate() {
             let field = row.get(column).map(String::as_str).unwrap_or("");
-            line.push_str(&format!("{field:wanted$}  "));
+            line.push_str(field);
+            // Not left to format!: it refuses a width over 65,535 with a
+            // panic, and an unclosed quote makes a field longer than that.
+            line.extend(std::iter::repeat_n(' ', wanted - field.chars().count() + 2));
         }
         // Trailing spaces are invisible until something copies them out.
         out.push_str(line.trim_end());

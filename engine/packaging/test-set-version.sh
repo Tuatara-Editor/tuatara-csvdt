@@ -4,7 +4,7 @@
 # inside a longer number is not the version, and anything but three numbers
 # is refused.
 #
-#   packaging/test-set-version.sh
+#   engine/packaging/test-set-version.sh
 set -euo pipefail
 
 # the whole repository: the script also writes the install lines of the
@@ -28,7 +28,16 @@ if packaging/set-version.sh "$old-rc1" >/dev/null 2>&1; then
     echo "FAIL: a pre-release suffix was accepted" >&2
     exit 1
 fi
-packaging/set-version.sh 9.8.7 >/dev/null
+echo "a place nobody knows of: $old" > ../elsewhere.txt
+said=$(packaging/set-version.sh 9.8.7)
+if ! grep -qF "elsewhere.txt:1:" <<<"$said"; then
+    echo "FAIL: a place outside engine/ still naming $old was not shown" >&2
+    exit 1
+fi
+if ! sed -n '/^== to change once 9.8.7 is published/,/^$/p' <<<"$said" | grep -F 'csvdt.lisp:' >/dev/null; then
+    echo "FAIL: csvdt.lisp was not listed among what changes after the release" >&2
+    exit 1
+fi
 if ! grep -qF "text naming $lookalike" README.md; then
     echo "FAIL: '$lookalike' was rewritten as though its x were a dot" >&2
     exit 1

@@ -31,9 +31,8 @@ pub(crate) fn writer_leaves_comment_bare(field: &str, style: Quoting) -> bool {
 ///
 /// Only 'nonnumeric' is asked. 'necessary' quotes a field holding the delimiter
 /// and 'always' quotes every field, so under those two it cannot happen.
-/// 'never' can do it, and often does, but the help says so in as many words,
-/// it "never writes quotes, even where that produces invalid CSV data", and
-/// this is that, announced in advance. 'nonnumeric' says the opposite: quotes
+/// 'never' can do it, and often does, but the help announces it in as many
+/// words: it "never writes quotes, even where that produces invalid CSV data". 'nonnumeric' says the opposite: quotes
 /// go on fields that do not need them, which no reader takes to mean a field
 /// that does need them goes without. So it is the one style that can lose a
 /// field boundary without having warned anybody.
@@ -118,9 +117,9 @@ impl Tally {
     /// is quoted depends on --quote and on the field's own contents.
     ///
     /// HEADER says this is the header record. It is asked the same question as
-    /// any other row, a column name may start with the comment character as
-    /// readily as a value can, but what follows from losing it is different,
-    /// so it is remembered rather than only counted.
+    /// any other row, since a column name may start with the comment character
+    /// as readily as a value can. What follows from losing it is different, so
+    /// it is remembered rather than only counted.
     pub(crate) fn record_written(&mut self, fields: &[&str], args: &ArgumentFlags, header: bool) {
         // Any field of the row can break a '--single-quote' re-read, not only
         // the first: a quoted field splits mid-row wherever it sits. One
@@ -144,9 +143,9 @@ impl Tally {
         }
 
         // Asked of every field, not only the first: a field boundary invented
-        // anywhere in the row shifts every column number after it, and the
-        // header is no worse off than a data row here: both come back one
-        // field wider, and the numbering they are read by comes back with them.
+        // anywhere in the row shifts every column number after it. The header is
+        // no worse off than a data row here: both come back one field wider,
+        // and the numbering they are read by comes back with them.
         if fields.iter().any(|field| writer_splits_on_delimiter(field, args)) {
             self.delimiter_split += 1;
         }
@@ -175,7 +174,7 @@ impl Tally {
 pub(crate) fn report_tally(tally: &Tally, comment: Option<char>, delimiter: char)
     -> Result<(), Box<dyn Error>> {
     // Said whatever else the run did, since it is about the output rather than
-    // about any conversion, a --remove or a plain reformat reaches it too.
+    // about any conversion: a --remove or a plain reformat reaches it too.
     if let (Some(comment), true) = (comment, tally.commented_out > 0) {
         note(&format!(
             "csvdt: {} row(s) begin with {}, which '--comment' makes the start of \

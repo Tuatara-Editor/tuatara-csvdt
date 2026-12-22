@@ -130,6 +130,18 @@ checksum = "extra0.1.0"
         self.assertEqual(len(found), 1)
         self.assertIn("serde", found[0])
 
+    def test_one_of_two_versions_of_a_crate_gone_is_listed(self):
+        two = lock("1.0.0", "0.1.0", serde="1.0.2")
+        older = '''
+[[package]]
+name = "serde"
+version = "0.9.0"
+checksum = "serde0.9.0"
+'''
+        self.assertEqual(problems(two + older, two), ["serde 0.9.0: removed"])
+        self.assertEqual(problems(two + older, two + older.replace("0.9.0", "0.9.1")),
+                         ["serde: 1.0.2, 0.9.0 -> 0.9.1"])
+
     def test_the_crate_that_reads_the_data_is_listed(self):
         # jiff depends on jiff-tzdb, not the other way round: moving it is a
         # change of code, which this job was not asked to make.

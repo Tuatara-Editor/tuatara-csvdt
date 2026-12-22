@@ -5,8 +5,8 @@
 
 use std::error::Error;
 
-/// Refuses a standard output that cannot take a single byte, before the run
-/// that would write to it begins.
+/// Refuses a standard output opened for reading only, before the run that
+/// would write to it begins.
 ///
 /// std answers Ok to a write on a standard stream that failed with EBADF: a
 /// process without usable standard output is one whose output goes nowhere,
@@ -14,6 +14,10 @@ use std::error::Error;
 /// '<' where '>' was meant, converted the whole file, wrote none of it,
 /// counted what it had written on stderr, and exited 0. Nothing later in the
 /// run can notice, because the flush that should have failed returns Ok too.
+///
+/// A standard output that is closed, as by '>&-', is not caught and cannot be:
+/// std opens any of the three streams it finds closed on /dev/null before
+/// main, so the output is discarded as it is with '>/dev/null'.
 ///
 /// The check is a dup of the descriptor and a write of nothing to it. A
 /// zero-length write puts no byte anywhere and touches no reader (Linux
@@ -29,7 +33,7 @@ use std::error::Error;
 /// is the part of it there is a way to ask about.
 pub(crate) fn require_writable_stdout() -> Result<(), Box<dyn Error>> {
     use std::io::Write;
-    refuse_closed_stream(
+    refuse_stream_open_the_wrong_way(
         duplicate(std::io::stdout()),
         |stream| stream.write(&[]),
         "standard output cannot be written to. It is usually '<' where '>' \
@@ -38,7 +42,8 @@ pub(crate) fn require_writable_stdout() -> Result<(), Box<dyn Error>> {
     )
 }
 
-/// The same gap on the way in. std hides EBADF on a read as well, and hides it
+/// Refuses a standard input opened for writing only, the same gap on the way
+/// in. A closed one reads as empty, as /dev/null does. std hides EBADF on a read as well, and hides it
 /// as end of input, which is a thing an input is allowed to be: `csvdt -H -r0
 /// 0>out.csv`, '>' where '<' was meant, which has the shell empty out.csv on
 /// the way past, read nothing, wrote nothing, and exited 0, exactly as a run
@@ -48,7 +53,7 @@ pub(crate) fn require_writable_stdout() -> Result<(), Box<dyn Error>> {
 /// writer yet answers it at once, as does a terminal.
 pub(crate) fn require_readable_stdin() -> Result<(), Box<dyn Error>> {
     use std::io::Read;
-    refuse_closed_stream(
+    refuse_stream_open_the_wrong_way(
         duplicate(std::io::stdin()),
         |stream| stream.read(&mut []),
         "standard input cannot be read from. It is usually '>' where '<' was \
@@ -58,34 +63,24 @@ pub(crate) fn require_readable_stdin() -> Result<(), Box<dyn Error>> {
     )
 }
 
-/// Refuses with MESSAGE a standard stream that PROBE finds closed, which on
-/// Unix is EBADF. Elsewhere there is no such answer to look for, and nothing
-/// is refused.
-fn refuse_closed_stream(
+/// Refuses with MESSAGE a standard stream that PROBE finds open the wrong way,
+/// which on Unix is EBADF. Elsewhere there is no such answer to look for, and
+/// nothing is refused.
+fn refuse_stream_open_the_wrong_way(
     stream: Option<std::fs::File>,
     probe: impl FnOnce(&mut std::fs::File) -> std::io::Result<usize>,
     message: &str,
 ) -> Result<(), Box<dyn Error>> {
     #[cfg(unix)]
-    let closed = |error: &std::io::Error| error.raw_os_error() == Some(libc::EBADF);
+    let wrong_way = |error: &std::io::Error| error.raw_os_error() == Some(libc::EBADF);
     #[cfg(not(unix))]
-    let closed = |_: &std::io::Error| false;
-    // A descriptor that cannot even be duplicated is closed too.
-    let probed = stream
-        .ok_or_else(|| std::io::Error::from_raw_os_error(EBADF))
-        .and_then(|mut stream| probe(&mut stream));
-    match probed {
-        Err(error) if closed(&error) => Err(Box::new(std::io::Error::new(
+    let wrong_way = |_: &std::io::Error| false;
+    match stream.map(|mut stream| probe(&mut stream)) {
+        Some(Err(error)) if wrong_way(&error) => Err(Box::new(std::io::Error::new(
             std::io::ErrorKind::InvalidInput, message.to_string()))),
         _ => Ok(()),
     }
 }
-
-/// The error a closed descriptor gives, where the platform has one to give.
-#[cfg(unix)]
-const EBADF: i32 = libc::EBADF;
-#[cfg(not(unix))]
-const EBADF: i32 = 0;
 
 /// A File of its own on one of the run's standard streams, so it can be
 /// asked what a file is asked without closing the stream when it is dropped.

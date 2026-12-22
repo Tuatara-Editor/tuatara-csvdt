@@ -155,11 +155,12 @@ package reads (+CSVDT-OPTION-LIST-FORMAT+)."
                             :value (nth 2 fields) :separator (nth 3 fields))))))
 
 (defun csvdt-parse-help (help)
-  "The options HELP, csvdt's --help, lists, for a csvdt too old to list them
-itself: each \"  -x, --xxx\" or \"      --xxx\" at the start of a line, the
-first of each, the later ones being its prose. A help page does not say
-which options take a value in a way worth reading, so :value is NIL,
-not known, and CSVDT-FILE-ARGUMENTS guesses at no filenames without it."
+  "The options HELP, csvdt's --help, lists, for a csvdt whose own list is in
+a format this package does not read: each \"  -x, --xxx\" or \"      --xxx\"
+at the start of a line, the first of each, the later ones being its prose. A
+help page does not say which options take a value in a way worth reading, so
+:value is NIL, not known, and CSVDT-FILE-ARGUMENTS guesses at no filenames
+without it."
   (let ((records '()))
     (cl-ppcre:do-register-groups (short long)
         ("(?m)^[ \\t]+(?:-([A-Za-z]), )?--([A-Za-z][A-Za-z0-9-]*)" help)

@@ -170,6 +170,13 @@ impl Lines {
         })))
     }
 
+    /// Where the record read from POSITION is, as the fill log and the
+    /// out-of-bound message give it: the line it starts on, as
+    /// [`Lines::line_of`] finds it, and its number among the records.
+    pub(crate) fn place_of(&self, position: Option<&csv::Position>) -> (u64, u64) {
+        (self.line_of(position), position.map_or(0, csv::Position::record))
+    }
+
     /// The line the record read from POSITION starts on: the line holding
     /// the position, moved past the blank lines, and the comment lines, that
     /// the reader skipped there. POSITION must be where the next record is
@@ -568,8 +575,8 @@ pub(crate) fn open_input(path: &std::path::Path) -> Result<std::fs::File, Box<dy
 }
 
 /// Counts the fields of the widest record in INPUT, so a following pass can
-/// pad every row out to it. Reads with has_headers(false) so the header line is
-/// measured too, it may itself be the short one.
+/// pad every row out to it. Reads with has_headers(false) so the header line,
+/// which may itself be the short one, is measured too.
 ///
 /// Uses ByteRecord rather than StringRecord: counting fields needs no text, so
 /// this pass does no UTF-8 validation and leaves reporting a bad encoding to the
