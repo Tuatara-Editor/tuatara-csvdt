@@ -40,13 +40,13 @@
 (declare-package-needs
  ;; 1.2.0 is the first that reads --lines
  '("csvdt" "converts timestamps and durations in CSV" :required t :setting *csvdt-program*
-   :oldest "1.2.0" :newest "1.4.3" :install "get it from github.com/Tuatara-Editor/tuatara-csvdt"
+   :oldest "1.2.0" :newest "1.4.4" :install "get it from github.com/Tuatara-Editor/tuatara-csvdt"
    :releases "https://github.com/Tuatara-Editor/tuatara-csvdt"
    ;; the files of the release named by :newest, with the sums of its SHA256SUMS
-   :fetch (("x86_64" "https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/1.4.3/csvdt-x86_64-unknown-linux-musl"
-            2551448 "d5f372aed5e4c17c06ead73595a130d642623cee1018e4d9eb93b0785bd482ca")
-           ("aarch64" "https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/1.4.3/csvdt-aarch64-unknown-linux-musl"
-            2582824 "e074798b6215679f89a5bc0afa105b433d0261a63999b9c9b42f390eda0d593d"))))
+   :fetch (("x86_64" "https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/1.4.4/csvdt-x86_64-unknown-linux-musl"
+            2571376 "83e3b7a59e4723210f68cf534ef28ee856744a6c232d461bf1878cc4e302111c")
+           ("aarch64" "https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/1.4.4/csvdt-aarch64-unknown-linux-musl"
+            2588048 "caff9ea5022b774a3b3e1384451dabbb34e2d8ccee7968d5911534b80f4e6bf2"))))
 
 (define-package-setting *csvdt-default-arguments* "-H -p"
   "The arguments a csvdt command line starts with, selected.
