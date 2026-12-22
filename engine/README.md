@@ -13,24 +13,24 @@ Each system has a package of its own, for x86-64 and, but for Arch, aarch64:
 
 | system | x86-64 | aarch64 |
 | --- | --- | --- |
-| Fedora | `csvdt-1.4.3-1.x86_64.rpm` | `csvdt-1.4.3-1.aarch64.rpm` |
-| Ubuntu, Debian | `csvdt_1.4.3-1_amd64.deb` | `csvdt_1.4.3-1_arm64.deb` |
-| Arch | `csvdt-1.4.3-1-x86_64.pkg.tar.zst` | |
+| Fedora | `csvdt-1.4.4-1.x86_64.rpm` | `csvdt-1.4.4-1.aarch64.rpm` |
+| Ubuntu, Debian | `csvdt_1.4.4-1_amd64.deb` | `csvdt_1.4.4-1_arm64.deb` |
+| Arch | `csvdt-1.4.4-1-x86_64.pkg.tar.zst` | |
 
 Download the one for your system with `SHA256SUMS`, check it, and install it
 with the system's own tool. For Fedora on x86-64:
 
 ```bash
 base=https://github.com/Tuatara-Editor/tuatara-csvdt/releases/download/release
-curl -LO $base/csvdt-1.4.3-1.x86_64.rpm
+curl -LO $base/csvdt-1.4.4-1.x86_64.rpm
 curl -LO $base/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing
-sudo dnf install ./csvdt-1.4.3-1.x86_64.rpm
+sudo dnf install ./csvdt-1.4.4-1.x86_64.rpm
 ```
 
 For Ubuntu or Debian, the same with the `.deb` and
-`sudo apt install ./csvdt_1.4.3-1_amd64.deb`; for Arch, the same with the
-`.pkg.tar.zst` and `sudo pacman -U csvdt-1.4.3-1-x86_64.pkg.tar.zst`.
+`sudo apt install ./csvdt_1.4.4-1_amd64.deb`; for Arch, the same with the
+`.pkg.tar.zst` and `sudo pacman -U csvdt-1.4.4-1-x86_64.pkg.tar.zst`.
 
 That is the whole install: `/usr/bin/csvdt`, and `man csvdt` works. The
 licence texts of csvdt and of the crates, the Rust standard library and musl
@@ -172,17 +172,17 @@ page is generated rather than kept by hand. One text, three depths.
 
 ```bash
 $ csvdt --version
-csvdt 1.4.3 (IANA tzdata 2026f)                       # built from source
+csvdt 1.4.4 (IANA tzdata 2026f)                       # built from source
 
 $ csvdt --version
-csvdt 1.4.3+2026.09.abc1234 (IANA tzdata 2026f)       # a published build
+csvdt 1.4.4+2026.09.abc1234 (IANA tzdata 2026f)       # a published build
 ```
 
 Reading that string:
 
 | part | meaning |
 | --- | --- |
-| `1.4.3` | the program version |
+| `1.4.4` | the program version |
 | `+2026.09.abc1234` | build metadata: the year and month it was built, and the commit it was built from. Only a published build carries it; one built from source has nothing to identify but itself |
 | `IANA tzdata 2026f` | the time zone database compiled into this binary, which determines every `-l/--local` result |
 
@@ -190,8 +190,8 @@ The `+` part is semver build metadata, not a release. A scheduled rebuild
 changes only the bundled time zone database or the compiler, never the program,
 so the version stays put and the metadata distinguishes the build. Together
 with the database name it is also the archive tag that build was kept under:
-`1.4.3+2026.09.abc1234` with `tzdata 2026f` is the release
-`1.4.3-2026.09.abc1234-tzdata2026f`.
+`1.4.4+2026.09.abc1234` with `tzdata 2026f` is the release
+`1.4.4-2026.09.abc1234-tzdata2026f`.
 
 ## Am I up to date?
 
@@ -234,12 +234,12 @@ its own.
 That means the version number alone does not identify a binary, and three
 kinds of release exist so that something does:
 
-- **`1.4.3`**: the version's own release. Source tarball, plus the binaries
+- **`1.4.4`**: the version's own release. Source tarball, plus the binaries
   and packages that version was published with, written once and never
   replaced. This is the release GitHub designates "Latest".
 - **`release`**: the current build of the newest version, binaries and
   packages, replaced in place. Use it for downloads and scripts.
-- **`1.4.3-2026.09.abc1234-tzdata2026f`**: every distinct build, kept
+- **`1.4.4-2026.09.abc1234-tzdata2026f`**: every distinct build, kept
   permanently and never replaced: the binaries for every platform and the
   packages made from the same build. The tag names the version, the commit
   and the time zone database, so it can be quoted in a report and read back
@@ -859,7 +859,7 @@ README, the package's README and its manual, which name the packages' files and
 are checked by nobody: missed, they go on naming the previous release.
 
 ```bash
-engine/packaging/set-version.sh 1.4.3
+engine/packaging/set-version.sh 1.4.4
 ```
 
 It sets all of them, moves CHANGELOG.md's `## Unreleased` heading to the new

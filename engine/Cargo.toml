@@ -1,6 +1,6 @@
 [package]
 name = "csvdt"
-version = "1.4.3"
+version = "1.4.4"
 edition = "2024"
 authors = ["Michael A Jones <yardquit@pm.me>"]
 license = "GPL-3.0-or-later"

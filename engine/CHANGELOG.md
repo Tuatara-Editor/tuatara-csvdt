@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.4
 
 - `--peek` shows a field longer than 65,535 characters, such as the rest of a
   file after a quote that is never closed, where it ended with a panic. A
