@@ -188,15 +188,19 @@ for the lines in <code>--lines</code>, which the package writes itself: it count
 offered for completion come from <code>csvdt --list-options</code>. The package keeps them
 against the program's real path and the time it was written, so a rebuilt csvdt
 is asked again and an unchanged one is not run just to find that out. A csvdt
-too old to list its options has them read from <code>--help</code> instead. When a run,
-the help or the version finds them not yet asked, csvdt is asked in the
-background and the command goes on when it answers; a run is refused if the
-buffer changed meanwhile. Pressing <kbd>TAB</kbd> before they are in says so. The lines
-run before, for <kbd>M-p</kbd>, are the last 200.</p>
-<p>Nothing in the package needs updating when csvdt changes. Only one option is
-named, <code>--lines</code>, which tells csvdt which lines a run over part of a buffer
-means. The tests hold it to an option csvdt still reports, and fail if any
-other option csvdt reports is named in the package.</p>
+whose list is in a format this package does not know has them read from
+<code>--help</code> instead. When a run finds them not yet asked, csvdt is asked in the
+background and the run goes on when it answers; it is refused if the buffer
+changed meanwhile. The help and the version do not wait for them: each runs
+<code>--help</code> or <code>--version</code> itself, in the background. Pressing <kbd>TAB</kbd> before the
+options are in says so. The lines run before, for <kbd>M-p</kbd>, are the last 200.</p>
+<p>New options need no change here: the csvdt that Tuatara fetches is the one the
+package names, so a newer csvdt reaches you with a new version of the package.
+Four options are named in the package: <code>--lines</code>, which tells csvdt which lines
+a run over part of a buffer means, and <code>--list-options</code>, <code>--help</code> and
+<code>--version</code>, which ask csvdt about itself. The tests hold <code>--lines</code> to an option
+csvdt still reports, and fail if any option csvdt reports, other than those
+four, is named in the package.</p>
 </section>
 <section class="chapter" id="04-running-and-the-output">
 <h1 id="04-running-and-the-output--running-and-the-output">Running, and the output</h1>
@@ -204,7 +208,7 @@ other option csvdt reports is named in the package.</p>
 <h2 id="04-running-and-the-output--a-run-is-a-job"><span class="num">4.1</span> A run is a job</h2>
 <p>A quick run looks instant. One that takes more than half a second carries on in
 the background with the editor free. The letter <code>P</code> is lit in the mode line,
-<kbd>C-x j</kbd> lists the job, and <kbd>C-x J</kbd> (<code>M-x stop-job</code>) ends csvdt. A second run
+<kbd>C-x j</kbd> lists the job, and <kbd>C-x J</kbd> (<kbd>M-x stop-job</kbd>) ends csvdt. A second run
 over the same buffer while one is going is refused, not queued.</p>
 <p>csvdt runs shut in by the sandbox (<code>bwrap</code>): it reads the lines on its standard
 input and sees the system's programs and libraries, and itself, read only, and
@@ -253,9 +257,9 @@ Set them in the init file, after <code>:config</code> of <code>load-package</cod
 <h2 id="05-settings-and-the-csvdt-program--the-csvdt-program"><span class="num">5.1</span> The csvdt program</h2>
 <p><code>*csvdt-program*</code> is a name, looked for on the PATH, or a full path from <code>/</code> or
 <code>~</code>. With the standard name, <code>csvdt</code>, one Tuatara fetched is used when there is
-none on the PATH. A full path is the file that is run, and it is never looked for on the
-PATH. A relative path such as <code>&quot;./target/release/csvdt&quot;</code> is refused, because it
-would run whatever file of that name stands beside the CSV file.</p>
+none on the PATH. A full path is the file that is run, and it is never looked
+for on the PATH. A relative path such as <code>&quot;./target/release/csvdt&quot;</code> is refused,
+because it would run whatever file of that name stands beside the CSV file.</p>
 <pre class="ex"><code class="language-lisp">(load-package &quot;csvdt&quot; :source &quot;https://github.com/Tuatara-Editor/tuatara-csvdt&quot;
   :config
   (setf *csvdt-program* &quot;~/src/csvdt/target/release/csvdt&quot;))
@@ -312,7 +316,7 @@ settings and commands are in chapters 21 and 22 of its manual.</p>
 <tbody>
 <tr><td><code>*csvdt-default-arguments*</code></td><td><code>&quot;-H -p&quot;</code></td><td>text</td><td>The arguments a csvdt command line starts with, selected.</td></tr>
 <tr><td><code>*csvdt-output-mode*</code></td><td><code>csv-mode</code></td><td>a function</td><td>The major mode of <strong>csvdt output</strong>.</td></tr>
-<tr><td><code>*csvdt-output-multiple*</code></td><td><code>8</code></td><td>a whole number, 1 or more</td><td>How much csvdt may write for a run, as a multiple of what it is given: eight times its input by default, and never less than <strong>CSVDT-LEAST-OUTPUT-LIMIT</strong>, nor more than a quarter of the editor's free memory when the run starts.</td></tr>
+<tr><td><code>*csvdt-output-multiple*</code></td><td><code>8</code></td><td>a whole number, 1 or more</td><td>How much csvdt may write for a run, as a multiple of what it is given: eight times its input by default, and never less than <code>*csvdt-least-output-limit*</code>, nor more than a quarter of the editor's free memory when the run starts.</td></tr>
 <tr><td><code>*csvdt-program*</code></td><td><code>&quot;csvdt&quot;</code></td><td>text</td><td>The csvdt program to run.</td></tr>
 </tbody></table></div>
 </section>
