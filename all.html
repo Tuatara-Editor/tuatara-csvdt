@@ -13,7 +13,7 @@
 <div class="site">
 <nav class="toc" id="contents" aria-label="Contents">
 <strong>csvdt Manual</strong>
-<small>for Tuatara 0.90.72 and later</small>
+<small>for Tuatara 0.90.74 and later</small>
 <p class="tools"><a href="index.html">By chapter</a>
 <button type="button" class="theme" hidden>Dark</button></p>
 <input type="search" placeholder="Search the manual" aria-label="Search the manual">
@@ -22,7 +22,7 @@
 <main>
 <article>
 <h1>csvdt Manual</h1>
-<p class="lead">for Tuatara 0.90.72 and later, every chapter on one page</p>
+<p class="lead">for Tuatara 0.90.74 and later, every chapter on one page</p>
 <p>This manual is written with modal editing on, first and foremost. Where a command also has a key that works with modal editing off, it is given as well, as the non-modal key.</p>
 <section class="chapter" id="01-what-the-csvdt-package-is">
 <h1 id="01-what-the-csvdt-package-is--what-the-csvdt-package-is">What the csvdt package is</h1>
@@ -83,7 +83,7 @@ in the init file:</p>
 <pre class="ex"><code class="language-lisp">(bind-key &quot;; c&quot; 'csvdt-run-dwim :map :leader)   ; SPC ; c
 </code></pre>
 <h2 id="01-what-the-csvdt-package-is--if-csvdt-is-not-found"><span class="num">1.3</span> If csvdt is not found</h2>
-<p><kbd>M-x check-health</kbd> has a section for the package. It names the program that
+<p><kbd>M-x self-check</kbd> has a section for the package. It names the program that
 <code>*csvdt-program*</code> finds, with its version, or says there is none and where to
 get csvdt. csvdt is not updated with the package: when a newer one is out,
 you are told after <kbd>M-x package-update</kbd>. When it is not found, chapter 5 says
