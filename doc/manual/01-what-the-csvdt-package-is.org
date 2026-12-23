@@ -73,7 +73,7 @@ in the init file:
 
 ** If csvdt is not found
 
-~M-x check-health~ has a section for the package. It names the program that
+~M-x self-check~ has a section for the package. It names the program that
 =*csvdt-program*= finds, with its version, or says there is none and where to
 get csvdt. csvdt is not updated with the package: when a newer one is out,
 you are told after ~M-x package-update~. When it is not found, chapter 5 says

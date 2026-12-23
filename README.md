@@ -20,7 +20,7 @@ covers, how the arguments are typed and what the settings do.
 
 ## What it needs
 
-- Tuatara 0.90.72 or later.
+- Tuatara 0.90.74 or later.
 - csvdt 1.2.0 or later, a program of its own. An older one is refused with a
   message saying so.
 - bwrap (bubblewrap), the sandbox csvdt runs in.
@@ -82,7 +82,7 @@ PATH, the manual says how to name its path.
 
 4. **Save** with `C-x C-s`, **quit** with `C-x C-c`, and **start Tuatara
    again**. Answer `y` when it asks whether to load csvdt; it asks once.
-5. **Check it**: `M-x check-health` says whether csvdt is found. Then open a
+5. **Check it**: `M-x self-check` says whether csvdt is found. Then open a
    CSV file and press `C-c v`.
 
 ## On a machine without internet
