@@ -47,7 +47,7 @@ program =csvdt-x86_64-unknown-linux-musl= from the same place, checked the
 same way, goes on the PATH as =csvdt=.
 
 Which program is used, and how to have one in Tuatara and another in the
-terminal, is in Tuatara's manual, chapter 19, "Choosing which program is used".
+terminal, is in Tuatara's manual, under Packages, "Choosing which program is used".
 
 ** The keys
 
