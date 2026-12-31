@@ -42,6 +42,8 @@ sha256sum -c SHA256SUMS --ignore-missing
 sudo dnf install ./csvdt-1.4.4-1.x86_64.rpm
 ```
 
+On openSUSE Tumbleweed, the same file with
+`sudo zypper install --allow-unsigned-rpm ./csvdt-1.4.4-1.x86_64.rpm`.
 On Ubuntu and Debian, the same with `csvdt_1.4.4-1_amd64.deb` and
 `sudo apt install ./csvdt_1.4.4-1_amd64.deb`; on Arch and Omarchy, with
 `csvdt-1.4.4-1-x86_64.pkg.tar.zst` and
